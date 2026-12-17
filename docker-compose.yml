@@ -60,7 +60,7 @@ services:
       N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?}
       GENERIC_TIMEZONE: ${GENERIC_TIMEZONE:-Europe/Paris}
       TZ: ${GENERIC_TIMEZONE:-Europe/Paris}
-      WEBHOOK_URL: https://${NGROK_DOMAIN:-localhost}/
+      WEBHOOK_URL: ${N8N_PUBLIC_URL:-http://localhost:5678/}
       N8N_PROXY_HOPS: "1"
       N8N_DIAGNOSTICS_ENABLED: "false"
       N8N_PERSONALIZATION_ENABLED: "false"
