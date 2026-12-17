@@ -1,0 +1,44 @@
+{
+    "order_ref": "S00001",
+    "order_state": "confirmed",
+    "customer_first_name": "Camille",
+    "order_date": "2026-12-11",
+    "commitment_date": "2026-12-17",
+    "commitment_date_passed": false,
+    "amount_total": 836.05,
+    "currency": "EUR",
+    "delivery_status": "full",
+    "lines": [
+        {
+            "product": "[BE-CMP100] Compresseur d'air 100 L",
+            "qty_ordered": 1.0,
+            "qty_delivered": 1.0
+        },
+        {
+            "product": "[BE-FLT3] Lot de 3 filtres pour compresseur",
+            "qty_ordered": 2.0,
+            "qty_delivered": 2.0
+        }
+    ],
+    "shipments": [
+        {
+            "shipment_ref": "WH/OUT/00001",
+            "shipment_state": "shipped",
+            "carrier": "Colissimo",
+            "tracking_ref": "6A24031512345",
+            "tracking_url": "https://tracking.example.com/6A24031512345",
+            "shipped_at": "2026-12-14T15:00:00+01:00",
+            "planned_ship_date": null,
+            "planned_ship_date_passed": false,
+            "eta": "2026-12-17",
+            "eta_passed": false,
+            "delivered_at": null,
+            "delay_status": "on_time",
+            "delay_reason": null,
+            "last_location": "Plateforme de Lyon",
+            "last_location_at": "2026-12-15T07:40:00+01:00",
+            "pickup_point": null
+        }
+    ],
+    "read_at": "2026-12-16T15:57:17+01:00"
+}
