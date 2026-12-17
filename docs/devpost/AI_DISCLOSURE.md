@@ -38,7 +38,7 @@ Measured on [date]: average [ ] input and [ ] output tokens per answered order-s
 | Odoo Community 20.0 (Docker) | ERP, source of truth (fictitious data) | self-hosted, free | LGPL-3 |
 | n8n Community 2.50 (Docker) | Orchestration | self-hosted, free | Sustainable Use License (source-available) |
 | PostgreSQL 17 | Odoo, n8n and agent databases | free | PostgreSQL License |
-| WhatsApp Cloud API | Customer channel | Meta **test phone number** (free, 5 allowed recipients) | Meta terms |
+| WhatsApp Cloud API (Meta) or 360dialog | Customer channel (provider set by `WHATSAPP_PROVIDER`) | Meta **test phone number** (free, 5 allowed recipients) or 360dialog **test sandbox** | Meta / 360dialog terms |
 | Telegram Bot API | Manager channel and fallback customer channel | free | Telegram terms |
 | ngrok | HTTPS tunnel for webhooks | free plan (fixed dev domain, 1 GB/month) | ngrok terms |
 

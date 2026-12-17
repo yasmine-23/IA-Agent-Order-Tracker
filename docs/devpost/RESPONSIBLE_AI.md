@@ -12,9 +12,9 @@
 
 | Item | Choice |
 |---|---|
-| Legal basis (real deployment) | Performance of the sales contract and legitimate interest (customer support). The customer is told **in the first message** that he is talking to an AI assistant. |
+| Legal basis (real deployment) | Performance of the sales contract and legitimate interest (customer support). The customer is told **in the first message** that they are talking to an AI assistant. |
 | Hosting | Odoo, n8n and PostgreSQL are self-hosted (Docker). In production: an EU server. |
-| Sub-processors | **Groq** (USA): inference, with Zero Data Retention enabled in Data Controls; Groq states it does not train on API data. **Meta** (WhatsApp) and **Telegram**: message transport. **ngrok**: tunnel. A real deployment needs data processing agreements and an EU–US transfer mechanism (DPF or SCCs). |
+| Sub-processors | **Groq** (USA): inference, with Zero Data Retention enabled in Data Controls; Groq states it does not train on API data. **Meta** or **360dialog** (WhatsApp) and **Telegram**: message transport. **ngrok**: tunnel. A real deployment needs data processing agreements and an EU–US transfer mechanism (DPF or SCCs). |
 | Retention | Conversation memory: 8 messages, **7 days**. Execution log **without any message text**: 90 days. Cases: 90 days after closure. n8n executions (which contain message text): 7 days. Hourly automatic purge (`agent.purge()`). |
 | Rights | Access and erasure: delete the `user_key` rows (procedure in `db/agent_schema.sql`). Odoo remains the system of record. |
 | Security | Secrets only in n8n encrypted credentials and `.env` (git-ignored). gitleaks plus a custom scan in CI. WhatsApp webhook signature (HMAC-SHA256) verified. Odoo is never exposed to the Internet. Manager bot restricted to one chat and one user. |
