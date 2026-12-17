@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CaseArg (argument de agent.create_case)",
+  "type": "object",
+  "required": ["case_type", "reason", "channel", "reply_to", "user_key"],
+  "properties": {
+    "case_type": {"enum": ["E", "H", "V"], "description": "E = client mécontent (brouillon IA), H = transfert humain, V = réponse vérifiée à valider (AUTO_SEND=false)"},
+    "reason": {"type": "string"},
+    "status": {"enum": ["open", "info"]},
+    "channel": {"enum": ["whatsapp", "telegram_client", "n8n_chat"]},
+    "reply_to": {"type": "string"},
+    "user_key": {"type": "string"},
+    "customer_first_name": {"type": ["string", "null"]},
+    "order_ref": {"type": ["string", "null"]},
+    "customer_message": {"type": "string"},
+    "last_bot_reply": {"type": ["string", "null"]},
+    "draft": {"type": ["string", "null"], "description": "Étiqueté « BROUILLON IA » chez le gérant ; jamais envoyé sans sa décision"},
+    "evidence": {"type": ["object", "null"]},
+    "triage": {"type": ["object", "null"]}
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GuardDecision",
+  "type": "object",
+  "required": ["route", "intent", "need_lookup", "need_draft", "next_state", "outcome"],
+  "properties": {
+    "route": {"enum": ["continue", "ignore"]},
+    "intent": {"enum": ["wismo", "order_info", "maintenance", "refund", "return", "dispute", "damaged", "missing_item", "cancel", "quote", "unhappy", "injection", "thanks", "greeting", "satisfaction", "unknown"]},
+    "order_ref": {"type": ["string", "null"], "pattern": "^S\\d{5}$"},
+    "email": {"type": ["string", "null"]},
+    "need_lookup": {"type": "boolean"},
+    "need_draft": {"type": "boolean"},
+    "reply_key": {"type": ["string", "null"], "description": "Clé d'un message FIXE de lib/messages.js"},
+    "case": {"type": ["object", "null"], "properties": {"case_type": {"enum": ["E", "H", "V"]}, "reason": {"type": "string"}, "status": {"enum": ["open", "info"]}, "triage": {"type": "object"}}},
+    "next_state": {"type": "object", "properties": {"state": {"enum": ["idle", "awaiting_ids", "awaiting_satisfaction", "awaiting_reason", "triage", "handed_over"]}}},
+    "outcome": {"type": "string"}
+  }
+}

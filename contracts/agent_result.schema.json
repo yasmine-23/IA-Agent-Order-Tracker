@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AgentResult (ctx.agent)",
+  "type": "object",
+  "properties": {
+    "status": {"enum": ["ok", "blocked", "degraded", "pending_validation"]},
+    "reply": {"type": "string", "description": "Texte relu par le vérificateur (jamais envoyé si status != ok)"},
+    "model": {"type": "string"},
+    "template": {"type": "boolean"},
+    "checks": {"type": "object", "required": ["passed", "total", "failed"], "properties": {"passed": {"type": "integer"}, "total": {"type": "integer"}, "failed": {"type": "array", "items": {"type": "object", "properties": {"fact": {"type": "string"}, "reason": {"type": "string"}}}}}},
+    "checks_label": {"type": "string", "examples": ["13 sur 13 OK"]},
+    "evidence": {"type": "array", "items": {"type": "object", "required": ["fact", "odoo_field", "value"], "properties": {"fact": {"type": "string"}, "odoo_field": {"type": "string", "examples": ["shipments[0].eta -> stock.picking.bullman_expected_delivery_date"]}, "value": {}}}}
+  }
+}

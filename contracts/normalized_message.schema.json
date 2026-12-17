@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "NormalizedMessage",
+  "type": "object",
+  "required": ["channel", "user_key", "reply_to", "allowlisted", "msg_type", "msg_id", "ts"],
+  "properties": {
+    "channel": {"enum": ["whatsapp", "telegram_client", "n8n_chat"]},
+    "user_key": {"type": "string", "description": "SHA-256 salé de (canal, identifiant) : jamais le numéro en clair dans la base agent", "pattern": "^[0-9a-f]{32}$"},
+    "reply_to": {"type": "string", "description": "Identifiant d'envoi brut (numéro WhatsApp, chat_id Telegram, sessionId). Utilisé seulement pour envoyer."},
+    "allowlisted": {"type": "boolean"},
+    "text": {"type": ["string", "null"]},
+    "msg_type": {"enum": ["text", "button", "audio", "image", "sticker", "other"]},
+    "button_payload": {"enum": ["SAT_YES", "SAT_NO", null]},
+    "msg_id": {"type": "string", "description": "Préfixé par le canal (wa:, tg:, chat:) — sert à l'anti-doublon"},
+    "ts": {"type": "string", "format": "date-time"},
+    "callback_query_id": {"type": "string"}
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OrderLookup",
+  "description": "Seuls champs que l'agent a le droit de connaître. Aucun e-mail, téléphone, adresse ou prix unitaire. Une date estimée dépassée vaut null (drapeau *_passed = true).",
+  "type": "object",
+  "required": ["order_ref", "order_state", "order_date", "amount_total", "currency", "lines", "shipments", "read_at"],
+  "properties": {
+    "order_ref": {"type": "string", "pattern": "^S\\d{5}$", "x-odoo": "sale.order.name"},
+    "order_state": {"enum": ["quotation", "quotation_sent", "confirmed", "cancelled", "unknown"], "x-odoo": "sale.order.state (draft, sent, sale, cancel)"},
+    "customer_first_name": {"type": ["string", "null"], "x-odoo": "premier mot de sale.order.partner_id.name"},
+    "order_date": {"type": "string", "format": "date", "x-odoo": "sale.order.date_order"},
+    "commitment_date": {"type": ["string", "null"], "format": "date", "x-odoo": "sale.order.commitment_date"},
+    "commitment_date_passed": {"type": "boolean"},
+    "amount_total": {"type": "number", "x-odoo": "sale.order.amount_total"},
+    "currency": {"type": "string", "x-odoo": "sale.order.currency_id.name"},
+    "delivery_status": {"enum": ["pending", "started", "partial", "full", "cancel", null], "x-odoo": "sale.order.delivery_status"},
+    "lines": {"type": "array", "items": {"type": "object", "required": ["product", "qty_ordered", "qty_delivered"],
+      "properties": {"product": {"type": "string"}, "qty_ordered": {"type": "number"}, "qty_delivered": {"type": "number"}}}},
+    "shipments": {"type": "array", "items": {"type": "object",
+      "required": ["shipment_ref", "shipment_state", "eta", "eta_passed", "delay_status"],
+      "properties": {
+        "shipment_ref": {"type": "string", "x-odoo": "stock.picking.name"},
+        "shipment_state": {"enum": ["preparing", "ready_to_ship", "shipped", "cancelled", "unknown"], "x-odoo": "stock.picking.state (draft/waiting/confirmed → preparing, assigned → ready_to_ship, done → shipped)"},
+        "carrier": {"type": ["string", "null"], "x-odoo": "stock.picking.carrier_id.name"},
+        "tracking_ref": {"type": ["string", "null"], "x-odoo": "stock.picking.carrier_tracking_ref"},
+        "tracking_url": {"type": ["string", "null"], "pattern": "^https://", "x-odoo": "stock.picking.bullman_tracking_url (sinon carrier_tracking_url)"},
+        "shipped_at": {"type": ["string", "null"], "format": "date-time", "x-odoo": "stock.picking.date_done"},
+        "planned_ship_date": {"type": ["string", "null"], "format": "date", "x-odoo": "stock.picking.scheduled_date"},
+        "planned_ship_date_passed": {"type": "boolean"},
+        "eta": {"type": ["string", "null"], "format": "date", "x-odoo": "stock.picking.bullman_expected_delivery_date (champ ajouté)"},
+        "eta_passed": {"type": "boolean"},
+        "delivered_at": {"type": ["string", "null"], "format": "date-time", "x-odoo": "stock.picking.bullman_delivered_at (champ ajouté)"},
+        "delay_status": {"enum": ["on_time", "delayed", "unknown"], "x-odoo": "stock.picking.bullman_delay_status (champ ajouté)"},
+        "delay_reason": {"enum": ["carrier_incident", "supplier_stockout", "weather", "customs", "other", null], "x-odoo": "stock.picking.bullman_delay_reason (champ ajouté, liste fermée)"},
+        "last_location": {"type": ["string", "null"], "x-odoo": "stock.picking.bullman_last_location (champ ajouté)"},
+        "last_location_at": {"type": ["string", "null"], "format": "date-time", "x-odoo": "stock.picking.bullman_last_location_at (champ ajouté)"},
+        "pickup_point": {"type": ["string", "null"], "x-odoo": "stock.picking.bullman_pickup_point (champ ajouté)"}
+      }}},
+    "read_at": {"type": "string", "format": "date-time"}
+  }
+}
