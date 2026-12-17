@@ -1,0 +1,56 @@
+# Propriétaire : R5. Tourne à chaque push et pull request.
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  secrets:
+    name: Secrets et données personnelles
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # tout l'historique : un secret supprimé reste dans Git
+      - name: gitleaks (historique complet)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Scan du projet
+        run: bash scripts/scan_secrets.sh
+
+  tests:
+    name: Tests JS, SQL et workflows à jour
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: ci-only   # scan:ok (base jetable de CI)
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Tests JavaScript (garde-fous, vérificateur, agent, canaux, gérant)
+        run: node --test tests/js/*.test.js
+      - name: Tests SQL (limiteur, mémoire, cas, purge)
+        env:
+          PGPASSWORD: ci-only   # scan:ok
+        run: |
+          psql -h localhost -U postgres -c "CREATE DATABASE agent_test"
+          psql -h localhost -U postgres -d agent_test -q -v ON_ERROR_STOP=1 -f db/agent_schema.sql
+          psql -h localhost -U postgres -d agent_test -v ON_ERROR_STOP=1 -f tests/sql/test_agent_schema.sql
+      - name: Les workflows exportés correspondent au code
+        run: |
+          python3 n8n/build_workflows.py
+          git diff --exit-code n8n/workflows || (echo "::error::Lancer « make workflows » et commiter n8n/workflows" && exit 1)
+      - name: Syntaxe Python du module Odoo et des scripts
+        run: python3 -m py_compile odoo/addons/bullman_support/models/*.py scripts/*.py
