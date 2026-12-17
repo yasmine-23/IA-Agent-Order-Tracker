@@ -1,0 +1,18 @@
+# Configuration gitleaks (R5) : règles par défaut + jetons propres au projet
+[extend]
+useDefault = true
+
+[[rules]]
+id = "groq-api-key"
+description = "Clé API Groq"
+regex = '''gsk_[A-Za-z0-9]{20,}'''
+
+[[rules]]
+id = "odoo-api-key"
+description = "Clé API Odoo"
+regex = '''\bro_[0-9a-f]{20,}'''
+
+[[rules]]
+id = "telegram-bot-token"
+description = "Jeton de bot Telegram"
+regex = '''\b\d{8,10}:[A-Za-z0-9_-]{35}\b'''
