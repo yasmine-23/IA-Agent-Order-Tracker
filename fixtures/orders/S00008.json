@@ -1,0 +1,39 @@
+{
+    "order_ref": "S00008",
+    "order_state": "confirmed",
+    "customer_first_name": "Louis",
+    "order_date": "2026-12-01",
+    "commitment_date": null,
+    "commitment_date_passed": false,
+    "amount_total": 378.35,
+    "currency": "EUR",
+    "delivery_status": "full",
+    "lines": [
+        {
+            "product": "[BE-TP25] Transpalette manuel 2,5 t",
+            "qty_ordered": 1.0,
+            "qty_delivered": 1.0
+        }
+    ],
+    "shipments": [
+        {
+            "shipment_ref": "WH/OUT/00008",
+            "shipment_state": "shipped",
+            "carrier": "Colissimo",
+            "tracking_ref": "6A24031599887",
+            "tracking_url": "https://tracking.example.com/6A24031599887",
+            "shipped_at": "2026-12-04T15:00:00+01:00",
+            "planned_ship_date": null,
+            "planned_ship_date_passed": false,
+            "eta": null,
+            "eta_passed": false,
+            "delivered_at": "2026-12-07T11:30:00+01:00",
+            "delay_status": "on_time",
+            "delay_reason": null,
+            "last_location": null,
+            "last_location_at": null,
+            "pickup_point": null
+        }
+    ],
+    "read_at": "2026-12-16T15:57:17+01:00"
+}

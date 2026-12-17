@@ -1,0 +1,39 @@
+{
+    "order_ref": "S00002",
+    "order_state": "confirmed",
+    "customer_first_name": "Lucas",
+    "order_date": "2026-12-07",
+    "commitment_date": null,
+    "commitment_date_passed": true,
+    "amount_total": 1368.5,
+    "currency": "EUR",
+    "delivery_status": "full",
+    "lines": [
+        {
+            "product": "[BE-GE3K] Groupe \u00e9lectrog\u00e8ne 3 kW",
+            "qty_ordered": 1.0,
+            "qty_delivered": 1.0
+        }
+    ],
+    "shipments": [
+        {
+            "shipment_ref": "WH/OUT/00002",
+            "shipment_state": "shipped",
+            "carrier": "DHL Express",
+            "tracking_ref": "JD014600006451234567",
+            "tracking_url": "https://tracking.example.com/JD014600006451234567",
+            "shipped_at": "2026-12-10T15:00:00+01:00",
+            "planned_ship_date": null,
+            "planned_ship_date_passed": false,
+            "eta": "2026-12-19",
+            "eta_passed": false,
+            "delivered_at": null,
+            "delay_status": "delayed",
+            "delay_reason": "carrier_incident",
+            "last_location": "Hub de Roissy",
+            "last_location_at": "2026-12-15T22:10:00+01:00",
+            "pickup_point": null
+        }
+    ],
+    "read_at": "2026-12-16T15:57:17+01:00"
+}

@@ -1,0 +1,20 @@
+{
+    "order_ref": "S00004",
+    "order_state": "quotation",
+    "customer_first_name": "Hugo",
+    "order_date": "2026-12-13",
+    "commitment_date": null,
+    "commitment_date_passed": false,
+    "amount_total": 642.85,
+    "currency": "EUR",
+    "delivery_status": null,
+    "lines": [
+        {
+            "product": "[BE-PC16] Perceuse \u00e0 colonne PC-16",
+            "qty_ordered": 1.0,
+            "qty_delivered": 0.0
+        }
+    ],
+    "shipments": [],
+    "read_at": "2026-12-16T15:57:17+01:00"
+}

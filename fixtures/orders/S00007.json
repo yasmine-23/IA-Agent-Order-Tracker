@@ -1,0 +1,62 @@
+{
+    "order_ref": "S00007",
+    "order_state": "confirmed",
+    "customer_first_name": "Manon",
+    "order_date": "2026-12-10",
+    "commitment_date": null,
+    "commitment_date_passed": false,
+    "amount_total": 917.7,
+    "currency": "EUR",
+    "delivery_status": "partial",
+    "lines": [
+        {
+            "product": "[BE-CMP100] Compresseur d'air 100 L",
+            "qty_ordered": 1.0,
+            "qty_delivered": 1.0
+        },
+        {
+            "product": "[BE-KIT12] Kit d'outillage pneumatique 12 pi\u00e8ces",
+            "qty_ordered": 1.0,
+            "qty_delivered": 0.0
+        }
+    ],
+    "shipments": [
+        {
+            "shipment_ref": "WH/OUT/00006",
+            "shipment_state": "shipped",
+            "carrier": "Geodis",
+            "tracking_ref": "GEO7700123456",
+            "tracking_url": "https://tracking.example.com/GEO7700123456",
+            "shipped_at": "2026-12-13T15:00:00+01:00",
+            "planned_ship_date": null,
+            "planned_ship_date_passed": false,
+            "eta": "2026-12-17",
+            "eta_passed": false,
+            "delivered_at": null,
+            "delay_status": "on_time",
+            "delay_reason": null,
+            "last_location": null,
+            "last_location_at": null,
+            "pickup_point": null
+        },
+        {
+            "shipment_ref": "WH/OUT/00007",
+            "shipment_state": "preparing",
+            "carrier": null,
+            "tracking_ref": null,
+            "tracking_url": null,
+            "shipped_at": null,
+            "planned_ship_date": "2026-12-23",
+            "planned_ship_date_passed": false,
+            "eta": null,
+            "eta_passed": false,
+            "delivered_at": null,
+            "delay_status": "unknown",
+            "delay_reason": null,
+            "last_location": null,
+            "last_location_at": null,
+            "pickup_point": null
+        }
+    ],
+    "read_at": "2026-12-16T15:57:17+01:00"
+}
