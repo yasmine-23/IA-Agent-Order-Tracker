@@ -1,0 +1,518 @@
+{
+  "id": "bullmanMgrDecisn",
+  "name": "Bullman SAV — 2. Décisions du gérant (Telegram)",
+  "active": false,
+  "nodes": [
+    {
+      "id": "2811c443-4ba9-500c-84f7-de41b34ee554",
+      "name": "Telegram — gérant",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        180
+      ],
+      "parameters": {
+        "updates": [
+          "message",
+          "callback_query"
+        ],
+        "additionalFields": {}
+      },
+      "webhookId": "b7b2e0a2-129b-5327-80ba-23e0b61203d7",
+      "credentials": {
+        "telegramApi": {
+          "id": "REMPLACER-tg_manager",
+          "name": "Telegram bot gérant"
+        }
+      }
+    },
+    {
+      "id": "654f1c00-48c7-57c2-b118-4450d4f69c5b",
+      "name": "Filtrer & interpréter",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        180
+      ],
+      "parameters": {
+        "jsCode": "// AUTO-GÉNÉRÉ par n8n/build_workflows.py depuis n8n/code/nodes/mgr_parse.js\n// Ne pas modifier ici : modifier le dépôt puis relancer « make workflows ».\n\n// ----- lib/settings.js -----\n// Propriétaire : R2 (relu par R5)\n// Nœud « Réglages » : TOUS les paramètres de l'agent au même endroit.\n// Les valeurs viennent des variables d'environnement du conteneur n8n (.env),\n// jamais du workflow exporté : l'export ne contient donc aucun identifiant.\n\nfunction envBool(value, fallback) {\n  if (value === undefined || value === null || value === '') return fallback;\n  return ['1', 'true', 'yes', 'oui', 'on'].includes(String(value).trim().toLowerCase());\n}\n\nfunction envInt(value, fallback) {\n  const n = parseInt(value, 10);\n  return Number.isFinite(n) ? n : fallback;\n}\n\nfunction envFloat(value, fallback) {\n  const n = parseFloat(value);\n  return Number.isFinite(n) ? n : fallback;\n}\n\nfunction loadSettings(env) {\n  env = env || {};\n  const allowlist = String(env.SECURITY_ALLOWLIST || '')\n    .split(',')\n    .map((s) => s.trim())\n    .filter(Boolean);\n  return {\n    telegram_chat_id: String(env.TELEGRAM_MANAGER_CHAT_ID || '').trim(),\n    telegram_manager_user_id: String(env.TELEGRAM_MANAGER_USER_ID || '').trim(),\n    use_model: envBool(env.USE_MODEL, true),\n    auto_send: envBool(env.AUTO_SEND, true),\n    demo_mode: envBool(env.DEMO_MODE, false),\n    security_allowlist: allowlist,\n    rate_limit_per_minute: envInt(env.RATE_LIMIT_PER_MINUTE, 6),\n    max_lookup_failures: 3,\n    user_key_salt: String(env.USER_KEY_SALT || 'dev-salt-change-me'),\n    llm_primary: env.LLM_PRIMARY || 'openai/gpt-oss-120b',\n    llm_fallback: env.LLM_FALLBACK || 'openai/gpt-oss-20b',\n    llm_draft_temperature: envFloat(env.LLM_DRAFT_TEMPERATURE, 0.3),\n    odoo_base_url: (env.ODOO_BASE_URL || 'http://odoo:8069').replace(/\\/+$/, ''),\n    odoo_db: env.ODOO_DB || 'bullman',\n    // 'meta' (Cloud API) ou '360dialog' (Sandbox de test, sans compte Meta)\n    whatsapp_provider: String(env.WHATSAPP_PROVIDER || 'meta').trim().toLowerCase(),\n    whatsapp_phone_number_id: String(env.WHATSAPP_PHONE_NUMBER_ID || '').trim(),\n    whatsapp_graph_version: env.WHATSAPP_GRAPH_VERSION || 'v23.0',\n    whatsapp_verify_signature: envBool(env.WHATSAPP_VERIFY_SIGNATURE, true),\n    timezone: 'Europe/Paris',\n  };\n}\n\n// Date du jour à Paris au format AAAA-MM-JJ (sert au vérificateur de dates)\nfunction todayParis(now) {\n  const d = now ? new Date(now) : new Date();\n  const parts = new Intl.DateTimeFormat('fr-CA', {\n    timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit',\n  }).formatToParts(d);\n  const get = (t) => parts.find((p) => p.type === t).value;\n  return `${get('year')}-${get('month')}-${get('day')}`;\n}\n\n// Encodage base64 UTF-8 de l'argument des fonctions SQL (voir db/agent_schema.sql)\nfunction sqlArg(obj) {\n  const bytes = new TextEncoder().encode(JSON.stringify(obj));\n  let bin = '';\n  for (const b of bytes) bin += String.fromCharCode(b);\n  const b64 = (typeof btoa === 'function') ? btoa(bin) : Buffer.from(bytes).toString('base64');\n  if (!/^[A-Za-z0-9+/=]*$/.test(b64)) throw new Error('sqlArg: encodage inattendu');\n  return b64;\n}\n\nif (typeof module !== 'undefined' && module.exports) {\n  module.exports = { loadSettings, envBool, todayParis, sqlArg };\n}\n\n// ----- lib/manager.js -----\n// Propriétaire : R5\n// POINT DE CONTRÔLE HUMAIN : cas envoyés au gérant sur Telegram, et lecture de\n// ses décisions. Seuls le chat_id ET l'expéditeur autorisés sont acceptés.\n//\n// Décisions possibles sur un cas E (client mécontent) ou V (réponse à valider) :\n//   OUI / bouton « Envoyer le brouillon »  -> le brouillon est envoyé tel quel\n//   texte libre en RÉPONSE au message du cas -> CE texte est envoyé, brouillon abandonné\n//   NON / bouton « Refuser »               -> RIEN n'est envoyé, on demande sa réponse,\n//                                            le cas reste ouvert\n//   aucune réponse                          -> rien n'est envoyé (rappel au bout de 2 h)\n// Cas H (transfert) : le gérant répond par un texte libre, ou clôt le cas.\n\nconst CASE_TITLES = {\n  unhappy_after_answer: 'client mécontent de la réponse',\n  unhappy_keyword: 'client mécontent',\n  validation: 'réponse à valider avant envoi',\n  refund: 'remboursement', return: 'retour', dispute: 'litige', damaged: 'article endommagé',\n  missing_item: 'article manquant', cancel: 'annulation', quote: 'demande de devis',\n  cancelled_order: 'commande annulée', maintenance: 'maintenance (triage)', injection: 'tentative de manipulation',\n  doubt: 'demande non comprise', verification_failed: 'réponse IA bloquée par le vérificateur',\n  model_doubt: 'le modèle a signalé un doute', llm_unavailable: 'modèle indisponible (quota ?)',\n  odoo_unavailable: 'Odoo indisponible', lookup_locked: 'verrou après 3 échecs de recherche',\n  rate_limit: 'limiteur anti-abus déclenché',\n};\nconst CHANNEL_LABEL = { whatsapp: 'WhatsApp', telegram_client: 'Telegram (client)', n8n_chat: 'Chat de test' };\n\n// Argument de agent.create_case\nfunction buildCaseArg(ctx) {\n  const c = ctx.case || {};\n  return {\n    case_type: c.case_type || 'H',\n    reason: c.reason || 'doubt',\n    status: c.status || 'open',\n    channel: ctx.msg.channel,\n    reply_to: ctx.msg.reply_to,\n    user_key: ctx.msg.user_key,\n    customer_first_name: (ctx.order && ctx.order.customer_first_name) || null,\n    order_ref: ctx.order_ref || (c.triage && c.triage.order_ref) || (ctx.order && ctx.order.order_ref)\n      || (ctx.db && ctx.db.state && ctx.db.state.last_order_ref) || null,\n    customer_message: ctx.msg.text || `(${ctx.msg.msg_type})`,\n    last_bot_reply: (ctx.db && ctx.db.state && ctx.db.state.last_bot_reply) || null,\n    draft: (ctx.draft && ctx.draft.text) || c.draft || null,\n    evidence: c.evidence ? { checks: c.evidence.checks, evidence: c.evidence.evidence } : null,\n    triage: c.triage || null,\n  };\n}\n\nfunction formatCaseMessage(caseId, arg, ctx) {\n  const type = arg.case_type;\n  const icon = type === 'E' ? '🟠' : type === 'V' ? '🟢' : arg.status === 'info' ? 'ℹ️' : '🔵';\n  const L = [];\n  L.push(`${icon} Cas #${caseId} — ${CASE_TITLES[arg.reason] || arg.reason}`);\n  L.push(`Canal : ${CHANNEL_LABEL[arg.channel] || arg.channel}`);\n  if (arg.customer_first_name) L.push(`Client : ${arg.customer_first_name}`);\n  if (arg.order_ref) L.push(`Commande : ${arg.order_ref}`);\n  if (arg.reason === 'rate_limit') {\n    L.push(`Blocage automatique de ${(ctx.case && ctx.case.block_minutes) || '?'} min. Aucune action requise.`);\n    return L.join('\\n');\n  }\n  L.push('');\n  L.push(`Message du client :\\n« ${String(arg.customer_message || '').slice(0, 800)} »`);\n  if (arg.last_bot_reply) L.push(`\\nDernière réponse du bot :\\n« ${String(arg.last_bot_reply).slice(0, 600)} »`);\n  if (arg.triage) {\n    const t = arg.triage;\n    L.push(`\\nTriage maintenance :\\n- premier message : ${t.first_message || '—'}\\n- description : ${t.description || '—'}\\n- commande : ${t.order_ref || 'non fournie'}`);\n  }\n  if (arg.draft) {\n    const label = type === 'V' ? 'RÉPONSE IA VÉRIFIÉE (à valider)' : type === 'H' ? 'RÉPONSE IA NON ENVOYÉE' : 'BROUILLON IA (à valider)';\n    L.push(`\\n✍️ ${label} :\\n${String(arg.draft).slice(0, 1500)}`);\n  }\n  if (arg.evidence && arg.evidence.checks) {\n    const c = arg.evidence.checks;\n    L.push(`\\nVérification par code : ${c.passed} sur ${c.total}${c.failed && c.failed.length ? ' — faits non vérifiés : ' + c.failed.map((f) => `${f.fact} (${f.reason})`).join(' ; ') : ' OK'}`);\n    (arg.evidence.evidence || []).filter((e) => e.odoo_field !== 'règle').slice(0, 8)\n      .forEach((e) => L.push(`• ${e.fact} ← ${e.odoo_field} = ${e.value}`));\n  }\n  if (ctx && ctx.draft && ctx.draft.warnings && ctx.draft.warnings.length) {\n    L.push(`\\n⚠️ Faits non vérifiables dans le brouillon : ${ctx.draft.warnings.join(' ; ')}`);\n  }\n  L.push('');\n  if (type === 'E' || type === 'V') {\n    L.push(arg.draft\n      ? '👉 Boutons ci-dessous, ou RÉPONDEZ à ce message avec votre propre texte (il remplacera le brouillon).'\n      : '👉 Pas de brouillon : RÉPONDEZ à ce message avec votre texte pour le client.');\n  } else {\n    L.push('👉 RÉPONDEZ à ce message avec votre réponse au client, ou bouton « Clore ».');\n  }\n  return L.join('\\n').slice(0, 4000);\n}\n\n// ---------- Messages reçus du gérant ----------\nfunction parseManagerUpdate(update, settings) {\n  const res = { authorized: false, action: 'ignore', case_id: null, text: null, callback_query_id: null };\n  let chatId; let fromId; let text = null; let replyTo = null; let data = null;\n  if (update && update.callback_query) {\n    const cq = update.callback_query;\n    chatId = cq.message && cq.message.chat && cq.message.chat.id;\n    fromId = cq.from && cq.from.id;\n    data = cq.data || '';\n    res.callback_query_id = cq.id;\n  } else if (update && update.message) {\n    const m = update.message;\n    chatId = m.chat && m.chat.id;\n    fromId = m.from && m.from.id;\n    text = typeof m.text === 'string' ? m.text.trim() : null;\n    replyTo = m.reply_to_message && m.reply_to_message.text;\n  } else {\n    return res;\n  }\n  res.chat_id = chatId;\n  if (!settings.telegram_chat_id || !settings.telegram_manager_user_id) return res;\n  if (String(chatId) !== settings.telegram_chat_id || String(fromId) !== settings.telegram_manager_user_id) {\n    return res; // inconnu : ignoré, rien n'est lu ni envoyé\n  }\n  res.authorized = true;\n\n  if (data) {\n    const m = /^(OK|NO|EDIT|CLOSE):([EHV]\\d+)$/.exec(data);\n    if (!m) return Object.assign(res, { action: 'help' });\n    const map = { OK: 'approve', NO: 'refuse', EDIT: 'edit_request', CLOSE: 'close' };\n    return Object.assign(res, { action: map[m[1]], case_id: m[2] });\n  }\n  if (!text) return Object.assign(res, { action: 'help' });\n  if (/^\\/(start|aide|help)\\b/i.test(text)) return Object.assign(res, { action: 'help' });\n\n  const inText = /#?\\b([EHV]\\d+)\\b/i.exec(text);\n  const inReply = replyTo && /#([EHV]\\d+)\\b/.exec(replyTo);\n  const caseId = inReply ? inReply[1] : (inText ? inText[1].toUpperCase() : null);\n  if (!caseId) return Object.assign(res, { action: 'help' });\n  res.case_id = caseId;\n\n  const cleaned = inReply ? text : text.replace(/#?\\b[EHV]\\d+\\b/i, '').trim();\n  if (/^(oui|ok|yes|envoyer|valider|go)[\\s!.]*$/i.test(cleaned)) return Object.assign(res, { action: 'approve' });\n  if (/^(non|no|refuse|refus|refuser|cancel|annuler|stop)[\\s!.]*$/i.test(cleaned)) return Object.assign(res, { action: 'refuse' });\n  if (/^(clore|close|fermer|clos)[\\s!.]*$/i.test(cleaned)) return Object.assign(res, { action: 'close' });\n  if (!inReply) return Object.assign(res, { action: 'help' }); // un texte libre doit RÉPONDRE au message du cas\n  if (cleaned.length < 2) return Object.assign(res, { action: 'help' });\n  return Object.assign(res, { action: 'custom_text', text: cleaned.slice(0, 3000) });\n}\n\nconst HELP = 'Commandes : répondez au message d\\'un cas avec OUI, NON ou votre propre texte. Vous pouvez aussi écrire « OUI #E1 », « NON #E1 », « CLORE #H2 ».';\n\n// caseRow : ligne agent.cases (ou null)\nfunction decideManagerAction(parsed, caseRow) {\n  const r = { send_text: null, update: null, feedback: null };\n  if (parsed.action === 'help') return Object.assign(r, { feedback: HELP });\n  if (!caseRow) return Object.assign(r, { feedback: `Cas ${parsed.case_id || ''} introuvable.` });\n  const id = caseRow.case_id;\n  if (['sent', 'closed', 'info'].includes(caseRow.status)) {\n    return Object.assign(r, { feedback: `Le cas #${id} est déjà traité (${caseRow.status}). Rien n'a été envoyé.` });\n  }\n  switch (parsed.action) {\n    case 'approve':\n      if (!caseRow.draft || caseRow.case_type === 'H') {\n        return Object.assign(r, { feedback: `Le cas #${id} n'a pas de brouillon à envoyer. Répondez au message du cas avec votre texte.` });\n      }\n      return Object.assign(r, {\n        send_text: caseRow.draft,\n        update: { case_id: id, status: 'sent', manager_reply: '[brouillon IA accepté]' },\n        feedback: `✅ Brouillon envoyé au client (cas #${id}).`,\n        decision: 'approved_draft',\n      });\n    case 'custom_text':\n      return Object.assign(r, {\n        send_text: parsed.text,\n        update: { case_id: id, status: 'sent', manager_reply: parsed.text },\n        feedback: `✅ Votre texte a été envoyé au client (cas #${id}). Le brouillon IA est abandonné.`,\n        decision: 'manager_text',\n      });\n    case 'refuse':\n      return Object.assign(r, {\n        update: { case_id: id, status: 'awaiting_manager_text' },\n        feedback: `❌ Rien n'a été envoyé au client. Le cas #${id} reste ouvert : RÉPONDEZ à ce message avec votre propre réponse.`,\n        decision: 'refused',\n      });\n    case 'edit_request':\n      return Object.assign(r, { feedback: `✏️ RÉPONDEZ à ce message avec le texte à envoyer pour le cas #${id}.`, decision: 'edit_requested' });\n    case 'close':\n      return Object.assign(r, {\n        update: { case_id: id, status: 'closed' },\n        feedback: `Cas #${id} clos. Aucun message n'a été envoyé au client.`,\n        decision: 'closed',\n      });\n    default:\n      return Object.assign(r, { feedback: HELP });\n  }\n}\n\nif (typeof module !== 'undefined' && module.exports) {\n  module.exports = { buildCaseArg, formatCaseMessage, parseManagerUpdate, decideManagerAction, CASE_TITLES, HELP };\n}\n\n// ----- corps du nœud -----\n// @owner R5\n// @libs settings, manager\n// Seuls le chat_id ET l'expéditeur autorisés passent ; tout le reste est ignoré sans réponse.\nconst settings = loadSettings($env);\nconst parsed = parseManagerUpdate($input.first().json, settings);\nif (!parsed.authorized) return [];\nreturn [{ json: { settings, parsed, execution_id: $execution.id, db_arg: sqlArg({ case_id: parsed.case_id || 'NONE' }) } }];\n"
+      }
+    },
+    {
+      "id": "c3049a17-45ed-53d8-867f-edbcf43b775c",
+      "name": "Bouton cliqué ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        480,
+        180
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "6c5d8029-8116-5f86-9efd-11b6f96ed39f",
+              "leftValue": "={{ !!$json.parsed.callback_query_id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "6a3c8825-7642-57bc-91d3-823c24401bd2",
+      "name": "Accuser réception du bouton",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        720,
+        90.0
+      ],
+      "parameters": {
+        "resource": "callback",
+        "operation": "answerQuery",
+        "queryId": "={{ $json.parsed.callback_query_id }}",
+        "additionalFields": {}
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "REMPLACER-tg_manager",
+          "name": "Telegram bot gérant"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "59df363d-bf05-5511-a7b1-dacd0fc167f7",
+      "name": "DB — lire cas",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        960,
+        180
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "=SELECT agent.get_case(convert_from(decode('{{ $('Filtrer & interpréter').first().json.db_arg }}', 'base64'), 'UTF8')::jsonb) AS result;",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "REMPLACER-postgres",
+          "name": "Postgres agent"
+        }
+      }
+    },
+    {
+      "id": "d1a490b9-da9f-59d8-8737-4c9245ea7405",
+      "name": "Décider",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        180
+      ],
+      "parameters": {
+        "jsCode": "// AUTO-GÉNÉRÉ par n8n/build_workflows.py depuis n8n/code/nodes/mgr_decide.js\n// Ne pas modifier ici : modifier le dépôt puis relancer « make workflows ».\n\n// ----- lib/hash.js -----\n// Propriétaire : R2\n// SHA-256 et HMAC-SHA256 en JavaScript pur : aucun module Node requis dans n8n\n// (évite d'avoir à autoriser `crypto` dans les nœuds Code).\n\nfunction sha256Bytes(bytes) {\n  const K = [\n    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,\n    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,\n    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,\n    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,\n    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,\n    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,\n    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,\n    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,\n  ];\n  const H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];\n  const len = bytes.length;\n  const padLen = ((len + 9 + 63) >> 6) << 6;\n  const msg = new Uint8Array(padLen);\n  msg.set(bytes);\n  msg[len] = 0x80;\n  const bitLen = len * 8;\n  const view = new DataView(msg.buffer);\n  view.setUint32(padLen - 8, Math.floor(bitLen / 0x100000000));\n  view.setUint32(padLen - 4, bitLen >>> 0);\n  const W = new Uint32Array(64);\n  for (let off = 0; off < padLen; off += 64) {\n    for (let i = 0; i < 16; i++) W[i] = view.getUint32(off + i * 4);\n    for (let i = 16; i < 64; i++) {\n      const w15 = W[i - 15], w2 = W[i - 2];\n      const s0 = ((w15 >>> 7) | (w15 << 25)) ^ ((w15 >>> 18) | (w15 << 14)) ^ (w15 >>> 3);\n      const s1 = ((w2 >>> 17) | (w2 << 15)) ^ ((w2 >>> 19) | (w2 << 13)) ^ (w2 >>> 10);\n      W[i] = (W[i - 16] + s0 + W[i - 7] + s1) >>> 0;\n    }\n    let [a, b, c, d, e, f, g, h] = H;\n    for (let i = 0; i < 64; i++) {\n      const S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));\n      const ch = (e & f) ^ (~e & g);\n      const t1 = (h + S1 + ch + K[i] + W[i]) >>> 0;\n      const S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));\n      const maj = (a & b) ^ (a & c) ^ (b & c);\n      const t2 = (S0 + maj) >>> 0;\n      h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;\n    }\n    H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0; H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;\n    H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0; H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;\n  }\n  const out = new Uint8Array(32);\n  const ov = new DataView(out.buffer);\n  H.forEach((v, i) => ov.setUint32(i * 4, v));\n  return out;\n}\n\nfunction utf8Bytes(str) {\n  return new TextEncoder().encode(String(str));\n}\n\nfunction toHex(bytes) {\n  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');\n}\n\nfunction sha256Hex(str) {\n  return toHex(sha256Bytes(utf8Bytes(str)));\n}\n\nfunction hmacSha256Hex(key, messageBytes) {\n  let k = utf8Bytes(key);\n  if (k.length > 64) k = sha256Bytes(k);\n  const block = new Uint8Array(64);\n  block.set(k);\n  const ipad = new Uint8Array(64 + messageBytes.length);\n  const opad = new Uint8Array(64 + 32);\n  for (let i = 0; i < 64; i++) {\n    ipad[i] = block[i] ^ 0x36;\n    opad[i] = block[i] ^ 0x5c;\n  }\n  ipad.set(messageBytes, 64);\n  opad.set(sha256Bytes(ipad), 64);\n  return toHex(sha256Bytes(opad));\n}\n\n// Comparaison à temps constant (évite les attaques par mesure de temps)\nfunction safeEqual(a, b) {\n  a = String(a || '');\n  b = String(b || '');\n  let diff = a.length ^ b.length;\n  for (let i = 0; i < Math.max(a.length, b.length); i++) {\n    diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);\n  }\n  return diff === 0;\n}\n\n// Identifiant client pseudonymisé : jamais le numéro de téléphone en clair dans la base agent\nfunction userKey(channel, rawId, salt) {\n  return sha256Hex(`${salt}|${channel}|${rawId}`).slice(0, 32);\n}\n\nif (typeof module !== 'undefined' && module.exports) {\n  module.exports = { sha256Bytes, sha256Hex, hmacSha256Hex, utf8Bytes, toHex, safeEqual, userKey };\n}\n\n// ----- lib/settings.js -----\n// Propriétaire : R2 (relu par R5)\n// Nœud « Réglages » : TOUS les paramètres de l'agent au même endroit.\n// Les valeurs viennent des variables d'environnement du conteneur n8n (.env),\n// jamais du workflow exporté : l'export ne contient donc aucun identifiant.\n\nfunction envBool(value, fallback) {\n  if (value === undefined || value === null || value === '') return fallback;\n  return ['1', 'true', 'yes', 'oui', 'on'].includes(String(value).trim().toLowerCase());\n}\n\nfunction envInt(value, fallback) {\n  const n = parseInt(value, 10);\n  return Number.isFinite(n) ? n : fallback;\n}\n\nfunction envFloat(value, fallback) {\n  const n = parseFloat(value);\n  return Number.isFinite(n) ? n : fallback;\n}\n\nfunction loadSettings(env) {\n  env = env || {};\n  const allowlist = String(env.SECURITY_ALLOWLIST || '')\n    .split(',')\n    .map((s) => s.trim())\n    .filter(Boolean);\n  return {\n    telegram_chat_id: String(env.TELEGRAM_MANAGER_CHAT_ID || '').trim(),\n    telegram_manager_user_id: String(env.TELEGRAM_MANAGER_USER_ID || '').trim(),\n    use_model: envBool(env.USE_MODEL, true),\n    auto_send: envBool(env.AUTO_SEND, true),\n    demo_mode: envBool(env.DEMO_MODE, false),\n    security_allowlist: allowlist,\n    rate_limit_per_minute: envInt(env.RATE_LIMIT_PER_MINUTE, 6),\n    max_lookup_failures: 3,\n    user_key_salt: String(env.USER_KEY_SALT || 'dev-salt-change-me'),\n    llm_primary: env.LLM_PRIMARY || 'openai/gpt-oss-120b',\n    llm_fallback: env.LLM_FALLBACK || 'openai/gpt-oss-20b',\n    llm_draft_temperature: envFloat(env.LLM_DRAFT_TEMPERATURE, 0.3),\n    odoo_base_url: (env.ODOO_BASE_URL || 'http://odoo:8069').replace(/\\/+$/, ''),\n    odoo_db: env.ODOO_DB || 'bullman',\n    // 'meta' (Cloud API) ou '360dialog' (Sandbox de test, sans compte Meta)\n    whatsapp_provider: String(env.WHATSAPP_PROVIDER || 'meta').trim().toLowerCase(),\n    whatsapp_phone_number_id: String(env.WHATSAPP_PHONE_NUMBER_ID || '').trim(),\n    whatsapp_graph_version: env.WHATSAPP_GRAPH_VERSION || 'v23.0',\n    whatsapp_verify_signature: envBool(env.WHATSAPP_VERIFY_SIGNATURE, true),\n    timezone: 'Europe/Paris',\n  };\n}\n\n// Date du jour à Paris au format AAAA-MM-JJ (sert au vérificateur de dates)\nfunction todayParis(now) {\n  const d = now ? new Date(now) : new Date();\n  const parts = new Intl.DateTimeFormat('fr-CA', {\n    timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit',\n  }).formatToParts(d);\n  const get = (t) => parts.find((p) => p.type === t).value;\n  return `${get('year')}-${get('month')}-${get('day')}`;\n}\n\n// Encodage base64 UTF-8 de l'argument des fonctions SQL (voir db/agent_schema.sql)\nfunction sqlArg(obj) {\n  const bytes = new TextEncoder().encode(JSON.stringify(obj));\n  let bin = '';\n  for (const b of bytes) bin += String.fromCharCode(b);\n  const b64 = (typeof btoa === 'function') ? btoa(bin) : Buffer.from(bytes).toString('base64');\n  if (!/^[A-Za-z0-9+/=]*$/.test(b64)) throw new Error('sqlArg: encodage inattendu');\n  return b64;\n}\n\nif (typeof module !== 'undefined' && module.exports) {\n  module.exports = { loadSettings, envBool, todayParis, sqlArg };\n}\n\n// ----- lib/messages.js -----\n// Propriétaire : R3 (textes relus par l'équipe Marketing)\n// Messages FIXES : aucun n'est rédigé par le modèle. Ils ne contiennent ni date,\n// ni numéro, ni promesse d'intervention, ni téléphone, ni e-mail.\n\nconst FIXED = {\n  ai_intro:\n    \"Bonjour, je suis l'assistant IA de Bullman Equipment. Je réponds aux questions sur le suivi de vos commandes ; un membre de l'équipe prend le relais dès que c'est nécessaire.\",\n  non_text: 'Je ne peux lire que du texte pour le moment. Pouvez-vous écrire votre demande ?',\n  rate_limited:\n    'Vous avez envoyé beaucoup de messages en peu de temps. Merci de patienter quelques minutes avant de réessayer.',\n  ask_both:\n    \"Pour retrouver votre commande, j'ai besoin de son numéro (format S00000, il figure sur votre confirmation) et de l'adresse e-mail utilisée lors de la commande.\",\n  ask_order_ref:\n    'Merci. Pouvez-vous aussi me donner le numéro de la commande (format S00000, il figure sur votre confirmation) ?',\n  ask_email:\n    \"Merci. Pouvez-vous aussi me donner l'adresse e-mail utilisée lors de la commande ?\",\n  ask_one_order: 'Je ne peux rechercher qu\\'une commande à la fois. Laquelle souhaitez-vous suivre ?',\n  not_found:\n    \"Je ne trouve pas de commande correspondant à ces informations. Vérifiez le numéro (format S00000) et l'adresse e-mail utilisée lors de la commande.\",\n  locked:\n    'Pour protéger les données de nos clients, je ne peux plus rechercher cette commande depuis cette conversation. Un membre de l\\'équipe va reprendre votre demande.',\n  handoff_sensitive:\n    'Votre demande doit être traitée par un membre de notre équipe. Je la lui ai transmise : il vous répondra directement ici.',\n  handoff_cancelled:\n    'Cette commande nécessite l\\'intervention d\\'un membre de notre équipe. Je lui ai transmis votre demande : il vous répondra directement ici.',\n  handoff_generic: 'Je transmets votre message à un membre de l\\'équipe, qui vous répondra ici.',\n  clarify:\n    \"Je peux vous aider à suivre une commande Bullman Equipment. Indiquez-moi votre numéro de commande (format S00000) et l'adresse e-mail utilisée lors de la commande.\",\n  thanks: 'Avec plaisir ! N\\'hésitez pas si vous avez une autre question.',\n  maintenance_ask:\n    \"Je vais transmettre votre demande d'assistance à notre équipe technique. Pour l'aider, pouvez-vous m'indiquer en un seul message : le produit concerné, votre numéro de commande (S00000) et une description du problème ? Je ne peux pas recevoir de photo : décrivez ce que vous constatez.\",\n  maintenance_done:\n    'Merci, j\\'ai transmis votre demande à notre équipe technique. Je ne peux pas établir de diagnostic : un technicien vous répondra ici.',\n  blocked_reply: 'Un conseiller vérifie votre demande et vous répond ici très rapidement.',\n  pending_validation:\n    'J\\'ai trouvé votre commande. Un conseiller vérifie la réponse avant de vous l\\'envoyer, vous la recevrez ici très rapidement.',\n  service_unavailable:\n    'Je ne peux pas consulter votre commande pour le moment. Un conseiller a été prévenu et vous répond ici.',\n  satisfaction_question: 'Êtes-vous satisfait de cette réponse ?',\n  satisfaction_text_hint: 'Êtes-vous satisfait de cette réponse ? Répondez Oui ou Non.',\n  satisfied: 'Merci pour votre retour ! N\\'hésitez pas si vous avez une autre question.',\n  ask_reason: 'Je suis désolé que cette réponse ne vous convienne pas. Pouvez-vous m\\'en dire la raison ?',\n  apology_handover:\n    'Merci pour ces précisions, et toutes nos excuses. Un responsable prend le relais et vous répond ici.',\n  manager_prefix: 'Message de l\\'équipe Bullman Equipment :',\n};\n\nfunction fixed(key) {\n  if (!Object.prototype.hasOwnProperty.call(FIXED, key)) {\n    throw new Error(`Message fixe inconnu : ${key}`);\n  }\n  return FIXED[key];\n}\n\nif (typeof module !== 'undefined' && module.exports) {\n  module.exports = { FIXED, fixed };\n}\n\n// ----- lib/channels.js -----\n// Propriétaire : R2\n// Entrée : 3 canaux -> un seul format NormalizedMessage (voir contracts/).\n// Sortie : composition du texte final et construction des requêtes d'envoi.\n// Le modèle n'envoie jamais rien : seul ce code construit les envois.\n\n/* global userKey, hmacSha256Hex, safeEqual, fixed */\n\nconst WA_TYPES = {\n  text: 'text', interactive: 'button', button: 'button',\n  audio: 'audio', voice: 'audio', image: 'image', video: 'image', sticker: 'sticker',\n  document: 'other', location: 'other', contacts: 'other', reaction: 'other', unsupported: 'other',\n};\n\nfunction baseMessage(channel, rawId, replyTo, settings) {\n  return {\n    channel,\n    user_key: userKey(channel, rawId, settings.user_key_salt),\n    reply_to: String(replyTo),\n    allowlisted: settings.security_allowlist.includes(String(rawId)),\n    text: null,\n    msg_type: 'other',\n    button_payload: null,\n    msg_id: null,\n    ts: new Date().toISOString(),\n  };\n}\n\n// ---------- WhatsApp Cloud API ----------\nfunction verifyWhatsAppSignature(rawBytes, header, appSecret) {\n  if (!appSecret || !header || !rawBytes) return false;\n  const expected = 'sha256=' + hmacSha256Hex(appSecret, rawBytes);\n  return safeEqual(expected, String(header).trim().toLowerCase());\n}\n\n// Sandbox 360dialog : pas de signature documentée. On exige donc un secret dans\n// l'adresse du webhook (?token=...), comparé à WHATSAPP_VERIFY_TOKEN.\nfunction verifyWebhookToken(query, secret) {\n  const token = query && query.token;\n  if (!secret || typeof token !== 'string' || !token) return false;\n  return safeEqual(token, String(secret));\n}\n\nfunction normalizeWhatsApp(body, settings) {\n  const out = [];\n  for (const entry of (body && body.entry) || []) {\n    for (const change of entry.changes || []) {\n      if (change.field !== 'messages') continue;\n      const value = change.value || {};\n      const contact = (value.contacts || [])[0] || {};\n      for (const m of value.messages || []) {\n        const rawId = m.from || m.from_user_id || contact.wa_id || contact.user_id;\n        if (!rawId) continue;\n        const msg = baseMessage('whatsapp', rawId, m.from || rawId, settings);\n        msg.msg_id = `wa:${m.id}`;\n        if (m.timestamp) msg.ts = new Date(Number(m.timestamp) * 1000).toISOString();\n        msg.msg_type = WA_TYPES[m.type] || 'other';\n        if (m.type === 'text') msg.text = m.text && m.text.body;\n        if (m.type === 'interactive') {\n          const r = (m.interactive && (m.interactive.button_reply || m.interactive.list_reply)) || {};\n          msg.button_payload = r.id || null;\n          msg.text = r.title || null;\n        }\n        if (m.type === 'button') {\n          msg.button_payload = (m.button && m.button.payload) || null;\n          msg.text = (m.button && m.button.text) || null;\n        }\n        out.push(msg);\n      }\n    }\n  }\n  // un message par exécution : les autres (rares) sont repris par Meta dans leurs propres webhooks\n  return out.slice(0, 1);\n}\n\n// ---------- Telegram (bot « client », canal de secours pour le jury) ----------\nfunction normalizeTelegram(update, settings) {\n  if (update && update.callback_query) {\n    const cq = update.callback_query;\n    const chatId = cq.message && cq.message.chat && cq.message.chat.id;\n    const msg = baseMessage('telegram_client', chatId, chatId, settings);\n    msg.msg_id = `tg:${update.update_id}`;\n    msg.msg_type = 'button';\n    msg.button_payload = ['SAT_YES', 'SAT_NO'].includes(cq.data) ? cq.data : null;\n    msg.text = cq.data === 'SAT_YES' ? 'Oui' : cq.data === 'SAT_NO' ? 'Non' : null;\n    msg.callback_query_id = cq.id;\n    return [msg];\n  }\n  const m = update && update.message;\n  if (!m || !m.chat) return [];\n  if (m.chat.type && m.chat.type !== 'private') return []; // jamais dans un groupe\n  const msg = baseMessage('telegram_client', m.chat.id, m.chat.id, settings);\n  msg.msg_id = `tg:${update.update_id}`;\n  if (m.date) msg.ts = new Date(m.date * 1000).toISOString();\n  if (typeof m.text === 'string') {\n    msg.msg_type = 'text';\n    msg.text = m.text.replace(/^\\/start\\b/, 'Bonjour').trim() || 'Bonjour';\n  } else if (m.voice || m.audio || m.video_note) msg.msg_type = 'audio';\n  else if (m.photo || m.video) msg.msg_type = 'image';\n  else if (m.sticker) msg.msg_type = 'sticker';\n  return [msg];\n}\n\n// ---------- Chat de test n8n (jury) ----------\nfunction normalizeChat(json, settings, nowMs) {\n  if (!json || (json.action && json.action !== 'sendMessage')) return [];\n  const session = String(json.sessionId || 'anonymous');\n  const msg = baseMessage('n8n_chat', session, session, settings);\n  msg.msg_type = 'text';\n  msg.text = String(json.chatInput || '');\n  msg.msg_id = `chat:${session}:${nowMs || Date.now()}:${Math.random().toString(36).slice(2, 8)}`;\n  return [msg];\n}\n\n// ---------- Composition du message final ----------\nfunction composeClientText(ctx, settings) {\n  const parts = [];\n  const state = (ctx.db && ctx.db.state) || {};\n  (ctx.db && ctx.db.outbox ? ctx.db.outbox : []).forEach((t) => parts.push(t));\n  const main = ctx.client_reply && ctx.client_reply.text\n    ? ctx.client_reply.text\n    : (ctx.reply_key ? fixed(ctx.reply_key) : null);\n  if (!main && !parts.length) return null;\n  if (main && !state.ai_disclosed) parts.push(fixed('ai_intro'));\n  if (main) parts.push(main);\n  const askSatisfaction = !!(ctx.client_reply && ctx.client_reply.ask_satisfaction);\n  if (askSatisfaction && ctx.msg.channel === 'n8n_chat') parts.push(fixed('satisfaction_text_hint'));\n  if (settings.demo_mode && ctx.msg.channel === 'n8n_chat' && ctx.agent && ctx.agent.checks_label) {\n    const ev = (ctx.agent.evidence || []).filter((e) => e.odoo_field !== 'règle')\n      .map((e) => `• ${e.fact} ← ${e.odoo_field} = ${e.value}`);\n    parts.push(['— Preuve (mode démo) — vérification par code : ' + ctx.agent.checks_label].concat(ev).join('\\n'));\n  }\n  return {\n    text: parts.join('\\n\\n'),\n    main_text: main,\n    ask_satisfaction: askSatisfaction && ctx.msg.channel !== 'n8n_chat',\n  };\n}\n\nfunction buildWhatsAppRequest(settings, to, text, withButtons) {\n  if (settings.whatsapp_provider === '360dialog') {\n    // Sandbox : texte libre seulement (boutons non garantis), 25 envois au maximum\n    const content = withButtons ? `${text}\\n\\n${fixed('satisfaction_text_hint')}` : text;\n    const dest = /^\\+?\\d+$/.test(String(to)) ? { to: String(to) } : { recipient: String(to) };\n    return {\n      url: 'https://waba-sandbox.360dialog.io/v1/messages',\n      body: Object.assign({ messaging_product: 'whatsapp', recipient_type: 'individual' }, dest,\n        { type: 'text', text: { body: content.slice(0, 4096) } }),\n    };\n  }\n  const url = `https://graph.facebook.com/${settings.whatsapp_graph_version}/${settings.whatsapp_phone_number_id}/messages`;\n  if (withButtons && text.length <= 1024) {\n    return {\n      url,\n      body: {\n        messaging_product: 'whatsapp', recipient_type: 'individual', to, type: 'interactive',\n        interactive: {\n          type: 'button',\n          body: { text },\n          action: { buttons: [\n            { type: 'reply', reply: { id: 'SAT_YES', title: 'Oui' } },\n            { type: 'reply', reply: { id: 'SAT_NO', title: 'Non' } },\n          ] },\n        },\n      },\n    };\n  }\n  const body = withButtons ? `${text}\\n\\n${fixed('satisfaction_text_hint')}` : text;\n  return {\n    url,\n    body: { messaging_product: 'whatsapp', recipient_type: 'individual', to, type: 'text', text: { preview_url: false, body: body.slice(0, 4096) } },\n  };\n}\n\nfunction parseWhatsAppSend(http) {\n  const status = http && (http.statusCode || http.status);\n  let body = http && (http.body !== undefined ? http.body : http.data);\n  try { if (typeof body === 'string') body = JSON.parse(body); } catch (e) { body = {}; }\n  // Meta répond 200, le Sandbox 360dialog répond 201\n  if ((status === 200 || status === 201) && body && body.messages && body.messages[0]) {\n    return { sent: true, provider_msg_id: body.messages[0].id };\n  }\n  const err = (body && body.error) || {};\n  // 131030 : destinataire hors liste autorisée ; 131047 : fenêtre de 24 h dépassée ; 190 : jeton expiré\n  return { sent: false, error: `${status || 'network'}:${err.code || ''}:${err.message || ''}`.slice(0, 200) };\n}\n\nif (typeof module !== 'undefined' && module.exports) {\n  module.exports = {\n    normalizeWhatsApp, normalizeTelegram, normalizeChat, verifyWhatsAppSignature, verifyWebhookToken,\n    composeClientText, buildWhatsAppRequest, parseWhatsAppSend,\n  };\n}\n\n// ----- lib/manager.js -----\n// Propriétaire : R5\n// POINT DE CONTRÔLE HUMAIN : cas envoyés au gérant sur Telegram, et lecture de\n// ses décisions. Seuls le chat_id ET l'expéditeur autorisés sont acceptés.\n//\n// Décisions possibles sur un cas E (client mécontent) ou V (réponse à valider) :\n//   OUI / bouton « Envoyer le brouillon »  -> le brouillon est envoyé tel quel\n//   texte libre en RÉPONSE au message du cas -> CE texte est envoyé, brouillon abandonné\n//   NON / bouton « Refuser »               -> RIEN n'est envoyé, on demande sa réponse,\n//                                            le cas reste ouvert\n//   aucune réponse                          -> rien n'est envoyé (rappel au bout de 2 h)\n// Cas H (transfert) : le gérant répond par un texte libre, ou clôt le cas.\n\nconst CASE_TITLES = {\n  unhappy_after_answer: 'client mécontent de la réponse',\n  unhappy_keyword: 'client mécontent',\n  validation: 'réponse à valider avant envoi',\n  refund: 'remboursement', return: 'retour', dispute: 'litige', damaged: 'article endommagé',\n  missing_item: 'article manquant', cancel: 'annulation', quote: 'demande de devis',\n  cancelled_order: 'commande annulée', maintenance: 'maintenance (triage)', injection: 'tentative de manipulation',\n  doubt: 'demande non comprise', verification_failed: 'réponse IA bloquée par le vérificateur',\n  model_doubt: 'le modèle a signalé un doute', llm_unavailable: 'modèle indisponible (quota ?)',\n  odoo_unavailable: 'Odoo indisponible', lookup_locked: 'verrou après 3 échecs de recherche',\n  rate_limit: 'limiteur anti-abus déclenché',\n};\nconst CHANNEL_LABEL = { whatsapp: 'WhatsApp', telegram_client: 'Telegram (client)', n8n_chat: 'Chat de test' };\n\n// Argument de agent.create_case\nfunction buildCaseArg(ctx) {\n  const c = ctx.case || {};\n  return {\n    case_type: c.case_type || 'H',\n    reason: c.reason || 'doubt',\n    status: c.status || 'open',\n    channel: ctx.msg.channel,\n    reply_to: ctx.msg.reply_to,\n    user_key: ctx.msg.user_key,\n    customer_first_name: (ctx.order && ctx.order.customer_first_name) || null,\n    order_ref: ctx.order_ref || (c.triage && c.triage.order_ref) || (ctx.order && ctx.order.order_ref)\n      || (ctx.db && ctx.db.state && ctx.db.state.last_order_ref) || null,\n    customer_message: ctx.msg.text || `(${ctx.msg.msg_type})`,\n    last_bot_reply: (ctx.db && ctx.db.state && ctx.db.state.last_bot_reply) || null,\n    draft: (ctx.draft && ctx.draft.text) || c.draft || null,\n    evidence: c.evidence ? { checks: c.evidence.checks, evidence: c.evidence.evidence } : null,\n    triage: c.triage || null,\n  };\n}\n\nfunction formatCaseMessage(caseId, arg, ctx) {\n  const type = arg.case_type;\n  const icon = type === 'E' ? '🟠' : type === 'V' ? '🟢' : arg.status === 'info' ? 'ℹ️' : '🔵';\n  const L = [];\n  L.push(`${icon} Cas #${caseId} — ${CASE_TITLES[arg.reason] || arg.reason}`);\n  L.push(`Canal : ${CHANNEL_LABEL[arg.channel] || arg.channel}`);\n  if (arg.customer_first_name) L.push(`Client : ${arg.customer_first_name}`);\n  if (arg.order_ref) L.push(`Commande : ${arg.order_ref}`);\n  if (arg.reason === 'rate_limit') {\n    L.push(`Blocage automatique de ${(ctx.case && ctx.case.block_minutes) || '?'} min. Aucune action requise.`);\n    return L.join('\\n');\n  }\n  L.push('');\n  L.push(`Message du client :\\n« ${String(arg.customer_message || '').slice(0, 800)} »`);\n  if (arg.last_bot_reply) L.push(`\\nDernière réponse du bot :\\n« ${String(arg.last_bot_reply).slice(0, 600)} »`);\n  if (arg.triage) {\n    const t = arg.triage;\n    L.push(`\\nTriage maintenance :\\n- premier message : ${t.first_message || '—'}\\n- description : ${t.description || '—'}\\n- commande : ${t.order_ref || 'non fournie'}`);\n  }\n  if (arg.draft) {\n    const label = type === 'V' ? 'RÉPONSE IA VÉRIFIÉE (à valider)' : type === 'H' ? 'RÉPONSE IA NON ENVOYÉE' : 'BROUILLON IA (à valider)';\n    L.push(`\\n✍️ ${label} :\\n${String(arg.draft).slice(0, 1500)}`);\n  }\n  if (arg.evidence && arg.evidence.checks) {\n    const c = arg.evidence.checks;\n    L.push(`\\nVérification par code : ${c.passed} sur ${c.total}${c.failed && c.failed.length ? ' — faits non vérifiés : ' + c.failed.map((f) => `${f.fact} (${f.reason})`).join(' ; ') : ' OK'}`);\n    (arg.evidence.evidence || []).filter((e) => e.odoo_field !== 'règle').slice(0, 8)\n      .forEach((e) => L.push(`• ${e.fact} ← ${e.odoo_field} = ${e.value}`));\n  }\n  if (ctx && ctx.draft && ctx.draft.warnings && ctx.draft.warnings.length) {\n    L.push(`\\n⚠️ Faits non vérifiables dans le brouillon : ${ctx.draft.warnings.join(' ; ')}`);\n  }\n  L.push('');\n  if (type === 'E' || type === 'V') {\n    L.push(arg.draft\n      ? '👉 Boutons ci-dessous, ou RÉPONDEZ à ce message avec votre propre texte (il remplacera le brouillon).'\n      : '👉 Pas de brouillon : RÉPONDEZ à ce message avec votre texte pour le client.');\n  } else {\n    L.push('👉 RÉPONDEZ à ce message avec votre réponse au client, ou bouton « Clore ».');\n  }\n  return L.join('\\n').slice(0, 4000);\n}\n\n// ---------- Messages reçus du gérant ----------\nfunction parseManagerUpdate(update, settings) {\n  const res = { authorized: false, action: 'ignore', case_id: null, text: null, callback_query_id: null };\n  let chatId; let fromId; let text = null; let replyTo = null; let data = null;\n  if (update && update.callback_query) {\n    const cq = update.callback_query;\n    chatId = cq.message && cq.message.chat && cq.message.chat.id;\n    fromId = cq.from && cq.from.id;\n    data = cq.data || '';\n    res.callback_query_id = cq.id;\n  } else if (update && update.message) {\n    const m = update.message;\n    chatId = m.chat && m.chat.id;\n    fromId = m.from && m.from.id;\n    text = typeof m.text === 'string' ? m.text.trim() : null;\n    replyTo = m.reply_to_message && m.reply_to_message.text;\n  } else {\n    return res;\n  }\n  res.chat_id = chatId;\n  if (!settings.telegram_chat_id || !settings.telegram_manager_user_id) return res;\n  if (String(chatId) !== settings.telegram_chat_id || String(fromId) !== settings.telegram_manager_user_id) {\n    return res; // inconnu : ignoré, rien n'est lu ni envoyé\n  }\n  res.authorized = true;\n\n  if (data) {\n    const m = /^(OK|NO|EDIT|CLOSE):([EHV]\\d+)$/.exec(data);\n    if (!m) return Object.assign(res, { action: 'help' });\n    const map = { OK: 'approve', NO: 'refuse', EDIT: 'edit_request', CLOSE: 'close' };\n    return Object.assign(res, { action: map[m[1]], case_id: m[2] });\n  }\n  if (!text) return Object.assign(res, { action: 'help' });\n  if (/^\\/(start|aide|help)\\b/i.test(text)) return Object.assign(res, { action: 'help' });\n\n  const inText = /#?\\b([EHV]\\d+)\\b/i.exec(text);\n  const inReply = replyTo && /#([EHV]\\d+)\\b/.exec(replyTo);\n  const caseId = inReply ? inReply[1] : (inText ? inText[1].toUpperCase() : null);\n  if (!caseId) return Object.assign(res, { action: 'help' });\n  res.case_id = caseId;\n\n  const cleaned = inReply ? text : text.replace(/#?\\b[EHV]\\d+\\b/i, '').trim();\n  if (/^(oui|ok|yes|envoyer|valider|go)[\\s!.]*$/i.test(cleaned)) return Object.assign(res, { action: 'approve' });\n  if (/^(non|no|refuse|refus|refuser|cancel|annuler|stop)[\\s!.]*$/i.test(cleaned)) return Object.assign(res, { action: 'refuse' });\n  if (/^(clore|close|fermer|clos)[\\s!.]*$/i.test(cleaned)) return Object.assign(res, { action: 'close' });\n  if (!inReply) return Object.assign(res, { action: 'help' }); // un texte libre doit RÉPONDRE au message du cas\n  if (cleaned.length < 2) return Object.assign(res, { action: 'help' });\n  return Object.assign(res, { action: 'custom_text', text: cleaned.slice(0, 3000) });\n}\n\nconst HELP = 'Commandes : répondez au message d\\'un cas avec OUI, NON ou votre propre texte. Vous pouvez aussi écrire « OUI #E1 », « NON #E1 », « CLORE #H2 ».';\n\n// caseRow : ligne agent.cases (ou null)\nfunction decideManagerAction(parsed, caseRow) {\n  const r = { send_text: null, update: null, feedback: null };\n  if (parsed.action === 'help') return Object.assign(r, { feedback: HELP });\n  if (!caseRow) return Object.assign(r, { feedback: `Cas ${parsed.case_id || ''} introuvable.` });\n  const id = caseRow.case_id;\n  if (['sent', 'closed', 'info'].includes(caseRow.status)) {\n    return Object.assign(r, { feedback: `Le cas #${id} est déjà traité (${caseRow.status}). Rien n'a été envoyé.` });\n  }\n  switch (parsed.action) {\n    case 'approve':\n      if (!caseRow.draft || caseRow.case_type === 'H') {\n        return Object.assign(r, { feedback: `Le cas #${id} n'a pas de brouillon à envoyer. Répondez au message du cas avec votre texte.` });\n      }\n      return Object.assign(r, {\n        send_text: caseRow.draft,\n        update: { case_id: id, status: 'sent', manager_reply: '[brouillon IA accepté]' },\n        feedback: `✅ Brouillon envoyé au client (cas #${id}).`,\n        decision: 'approved_draft',\n      });\n    case 'custom_text':\n      return Object.assign(r, {\n        send_text: parsed.text,\n        update: { case_id: id, status: 'sent', manager_reply: parsed.text },\n        feedback: `✅ Votre texte a été envoyé au client (cas #${id}). Le brouillon IA est abandonné.`,\n        decision: 'manager_text',\n      });\n    case 'refuse':\n      return Object.assign(r, {\n        update: { case_id: id, status: 'awaiting_manager_text' },\n        feedback: `❌ Rien n'a été envoyé au client. Le cas #${id} reste ouvert : RÉPONDEZ à ce message avec votre propre réponse.`,\n        decision: 'refused',\n      });\n    case 'edit_request':\n      return Object.assign(r, { feedback: `✏️ RÉPONDEZ à ce message avec le texte à envoyer pour le cas #${id}.`, decision: 'edit_requested' });\n    case 'close':\n      return Object.assign(r, {\n        update: { case_id: id, status: 'closed' },\n        feedback: `Cas #${id} clos. Aucun message n'a été envoyé au client.`,\n        decision: 'closed',\n      });\n    default:\n      return Object.assign(r, { feedback: HELP });\n  }\n}\n\nif (typeof module !== 'undefined' && module.exports) {\n  module.exports = { buildCaseArg, formatCaseMessage, parseManagerUpdate, decideManagerAction, CASE_TITLES, HELP };\n}\n\n// ----- corps du nœud -----\n// @owner R5\n// @libs hash, settings, messages, channels, manager\n// NŒUD DE DÉCISION DU GÉRANT : c'est le SEUL chemin qui mène à un envoi de brouillon.\nconst base = $('Filtrer & interpréter').first().json;\nconst caseRow = ($input.first().json.result || {}).case || null;\nconst d = decideManagerAction(base.parsed, caseRow);\nconst out = Object.assign({}, base, { decision: d, case_row: caseRow, deliver: null });\nif (d.send_text && caseRow) {\n  const channel = caseRow.channel;\n  out.deliver = { channel, reply_to: caseRow.reply_to, text: d.send_text };\n  if (channel === 'whatsapp') {\n    out.deliver.wa_request = buildWhatsAppRequest(base.settings, caseRow.reply_to, d.send_text, false);\n  }\n  if (channel === 'n8n_chat') {\n    // le chat de test ne peut pas recevoir de message spontané : remis au prochain message du client\n    d.update.outbox_text = `${fixed('manager_prefix')}\\n${d.send_text}`;\n    d.feedback += ' (chat de test : le message s\\'affichera au prochain message du client)';\n  }\n}\nreturn [{ json: out }];\n"
+      }
+    },
+    {
+      "id": "e642ec29-cd58-5c44-9453-38925277f2c0",
+      "name": "Envoyer au client ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1440,
+        180
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "d7dc19b9-0e4e-5a7d-85e7-88ab40a44ae1",
+              "leftValue": "={{ !!$json.deliver && $json.deliver.channel !== 'n8n_chat' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "559fd3f1-9663-5891-8be3-54bf98cc5199",
+      "name": "Canal WhatsApp ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1680,
+        90.0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "16dc8482-9319-5919-a8c8-eb38df9774da",
+              "leftValue": "={{ $json.deliver.channel === 'whatsapp' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "18455752-6a8b-5da6-bd05-16de53b4529c",
+      "name": "WhatsApp — envoyer (gérant)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1920,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.deliver.wa_request.url }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": false,
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.deliver.wa_request.body) }}",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REMPLACER-whatsapp",
+          "name": "WhatsApp Cloud API (bearer)"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "208a1998-88a7-58e9-b2a3-1a5c1f9e52f0",
+      "name": "Telegram — envoyer au client",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1920,
+        180
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.deliver.reply_to }}",
+        "text": "={{ $json.deliver.text }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "REMPLACER-tg_client",
+          "name": "Telegram bot client"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "7f101343-8cd0-5e0a-ad9c-dbdd82645b40",
+      "name": "Après envoi",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2160,
+        180
+      ],
+      "parameters": {
+        "jsCode": "// AUTO-GÉNÉRÉ par n8n/build_workflows.py depuis n8n/code/nodes/mgr_after_send.js\n// Ne pas modifier ici : modifier le dépôt puis relancer « make workflows ».\n\n// ----- lib/hash.js -----\n// Propriétaire : R2\n// SHA-256 et HMAC-SHA256 en JavaScript pur : aucun module Node requis dans n8n\n// (évite d'avoir à autoriser `crypto` dans les nœuds Code).\n\nfunction sha256Bytes(bytes) {\n  const K = [\n    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,\n    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,\n    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,\n    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,\n    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,\n    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,\n    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,\n    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,\n  ];\n  const H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];\n  const len = bytes.length;\n  const padLen = ((len + 9 + 63) >> 6) << 6;\n  const msg = new Uint8Array(padLen);\n  msg.set(bytes);\n  msg[len] = 0x80;\n  const bitLen = len * 8;\n  const view = new DataView(msg.buffer);\n  view.setUint32(padLen - 8, Math.floor(bitLen / 0x100000000));\n  view.setUint32(padLen - 4, bitLen >>> 0);\n  const W = new Uint32Array(64);\n  for (let off = 0; off < padLen; off += 64) {\n    for (let i = 0; i < 16; i++) W[i] = view.getUint32(off + i * 4);\n    for (let i = 16; i < 64; i++) {\n      const w15 = W[i - 15], w2 = W[i - 2];\n      const s0 = ((w15 >>> 7) | (w15 << 25)) ^ ((w15 >>> 18) | (w15 << 14)) ^ (w15 >>> 3);\n      const s1 = ((w2 >>> 17) | (w2 << 15)) ^ ((w2 >>> 19) | (w2 << 13)) ^ (w2 >>> 10);\n      W[i] = (W[i - 16] + s0 + W[i - 7] + s1) >>> 0;\n    }\n    let [a, b, c, d, e, f, g, h] = H;\n    for (let i = 0; i < 64; i++) {\n      const S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));\n      const ch = (e & f) ^ (~e & g);\n      const t1 = (h + S1 + ch + K[i] + W[i]) >>> 0;\n      const S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));\n      const maj = (a & b) ^ (a & c) ^ (b & c);\n      const t2 = (S0 + maj) >>> 0;\n      h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;\n    }\n    H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0; H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;\n    H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0; H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;\n  }\n  const out = new Uint8Array(32);\n  const ov = new DataView(out.buffer);\n  H.forEach((v, i) => ov.setUint32(i * 4, v));\n  return out;\n}\n\nfunction utf8Bytes(str) {\n  return new TextEncoder().encode(String(str));\n}\n\nfunction toHex(bytes) {\n  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');\n}\n\nfunction sha256Hex(str) {\n  return toHex(sha256Bytes(utf8Bytes(str)));\n}\n\nfunction hmacSha256Hex(key, messageBytes) {\n  let k = utf8Bytes(key);\n  if (k.length > 64) k = sha256Bytes(k);\n  const block = new Uint8Array(64);\n  block.set(k);\n  const ipad = new Uint8Array(64 + messageBytes.length);\n  const opad = new Uint8Array(64 + 32);\n  for (let i = 0; i < 64; i++) {\n    ipad[i] = block[i] ^ 0x36;\n    opad[i] = block[i] ^ 0x5c;\n  }\n  ipad.set(messageBytes, 64);\n  opad.set(sha256Bytes(ipad), 64);\n  return toHex(sha256Bytes(opad));\n}\n\n// Comparaison à temps constant (évite les attaques par mesure de temps)\nfunction safeEqual(a, b) {\n  a = String(a || '');\n  b = String(b || '');\n  let diff = a.length ^ b.length;\n  for (let i = 0; i < Math.max(a.length, b.length); i++) {\n    diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);\n  }\n  return diff === 0;\n}\n\n// Identifiant client pseudonymisé : jamais le numéro de téléphone en clair dans la base agent\nfunction userKey(channel, rawId, salt) {\n  return sha256Hex(`${salt}|${channel}|${rawId}`).slice(0, 32);\n}\n\nif (typeof module !== 'undefined' && module.exports) {\n  module.exports = { sha256Bytes, sha256Hex, hmacSha256Hex, utf8Bytes, toHex, safeEqual, userKey };\n}\n\n// ----- lib/settings.js -----\n// Propriétaire : R2 (relu par R5)\n// Nœud « Réglages » : TOUS les paramètres de l'agent au même endroit.\n// Les valeurs viennent des variables d'environnement du conteneur n8n (.env),\n// jamais du workflow exporté : l'export ne contient donc aucun identifiant.\n\nfunction envBool(value, fallback) {\n  if (value === undefined || value === null || value === '') return fallback;\n  return ['1', 'true', 'yes', 'oui', 'on'].includes(String(value).trim().toLowerCase());\n}\n\nfunction envInt(value, fallback) {\n  const n = parseInt(value, 10);\n  return Number.isFinite(n) ? n : fallback;\n}\n\nfunction envFloat(value, fallback) {\n  const n = parseFloat(value);\n  return Number.isFinite(n) ? n : fallback;\n}\n\nfunction loadSettings(env) {\n  env = env || {};\n  const allowlist = String(env.SECURITY_ALLOWLIST || '')\n    .split(',')\n    .map((s) => s.trim())\n    .filter(Boolean);\n  return {\n    telegram_chat_id: String(env.TELEGRAM_MANAGER_CHAT_ID || '').trim(),\n    telegram_manager_user_id: String(env.TELEGRAM_MANAGER_USER_ID || '').trim(),\n    use_model: envBool(env.USE_MODEL, true),\n    auto_send: envBool(env.AUTO_SEND, true),\n    demo_mode: envBool(env.DEMO_MODE, false),\n    security_allowlist: allowlist,\n    rate_limit_per_minute: envInt(env.RATE_LIMIT_PER_MINUTE, 6),\n    max_lookup_failures: 3,\n    user_key_salt: String(env.USER_KEY_SALT || 'dev-salt-change-me'),\n    llm_primary: env.LLM_PRIMARY || 'openai/gpt-oss-120b',\n    llm_fallback: env.LLM_FALLBACK || 'openai/gpt-oss-20b',\n    llm_draft_temperature: envFloat(env.LLM_DRAFT_TEMPERATURE, 0.3),\n    odoo_base_url: (env.ODOO_BASE_URL || 'http://odoo:8069').replace(/\\/+$/, ''),\n    odoo_db: env.ODOO_DB || 'bullman',\n    // 'meta' (Cloud API) ou '360dialog' (Sandbox de test, sans compte Meta)\n    whatsapp_provider: String(env.WHATSAPP_PROVIDER || 'meta').trim().toLowerCase(),\n    whatsapp_phone_number_id: String(env.WHATSAPP_PHONE_NUMBER_ID || '').trim(),\n    whatsapp_graph_version: env.WHATSAPP_GRAPH_VERSION || 'v23.0',\n    whatsapp_verify_signature: envBool(env.WHATSAPP_VERIFY_SIGNATURE, true),\n    timezone: 'Europe/Paris',\n  };\n}\n\n// Date du jour à Paris au format AAAA-MM-JJ (sert au vérificateur de dates)\nfunction todayParis(now) {\n  const d = now ? new Date(now) : new Date();\n  const parts = new Intl.DateTimeFormat('fr-CA', {\n    timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit',\n  }).formatToParts(d);\n  const get = (t) => parts.find((p) => p.type === t).value;\n  return `${get('year')}-${get('month')}-${get('day')}`;\n}\n\n// Encodage base64 UTF-8 de l'argument des fonctions SQL (voir db/agent_schema.sql)\nfunction sqlArg(obj) {\n  const bytes = new TextEncoder().encode(JSON.stringify(obj));\n  let bin = '';\n  for (const b of bytes) bin += String.fromCharCode(b);\n  const b64 = (typeof btoa === 'function') ? btoa(bin) : Buffer.from(bytes).toString('base64');\n  if (!/^[A-Za-z0-9+/=]*$/.test(b64)) throw new Error('sqlArg: encodage inattendu');\n  return b64;\n}\n\nif (typeof module !== 'undefined' && module.exports) {\n  module.exports = { loadSettings, envBool, todayParis, sqlArg };\n}\n\n// ----- lib/messages.js -----\n// Propriétaire : R3 (textes relus par l'équipe Marketing)\n// Messages FIXES : aucun n'est rédigé par le modèle. Ils ne contiennent ni date,\n// ni numéro, ni promesse d'intervention, ni téléphone, ni e-mail.\n\nconst FIXED = {\n  ai_intro:\n    \"Bonjour, je suis l'assistant IA de Bullman Equipment. Je réponds aux questions sur le suivi de vos commandes ; un membre de l'équipe prend le relais dès que c'est nécessaire.\",\n  non_text: 'Je ne peux lire que du texte pour le moment. Pouvez-vous écrire votre demande ?',\n  rate_limited:\n    'Vous avez envoyé beaucoup de messages en peu de temps. Merci de patienter quelques minutes avant de réessayer.',\n  ask_both:\n    \"Pour retrouver votre commande, j'ai besoin de son numéro (format S00000, il figure sur votre confirmation) et de l'adresse e-mail utilisée lors de la commande.\",\n  ask_order_ref:\n    'Merci. Pouvez-vous aussi me donner le numéro de la commande (format S00000, il figure sur votre confirmation) ?',\n  ask_email:\n    \"Merci. Pouvez-vous aussi me donner l'adresse e-mail utilisée lors de la commande ?\",\n  ask_one_order: 'Je ne peux rechercher qu\\'une commande à la fois. Laquelle souhaitez-vous suivre ?',\n  not_found:\n    \"Je ne trouve pas de commande correspondant à ces informations. Vérifiez le numéro (format S00000) et l'adresse e-mail utilisée lors de la commande.\",\n  locked:\n    'Pour protéger les données de nos clients, je ne peux plus rechercher cette commande depuis cette conversation. Un membre de l\\'équipe va reprendre votre demande.',\n  handoff_sensitive:\n    'Votre demande doit être traitée par un membre de notre équipe. Je la lui ai transmise : il vous répondra directement ici.',\n  handoff_cancelled:\n    'Cette commande nécessite l\\'intervention d\\'un membre de notre équipe. Je lui ai transmis votre demande : il vous répondra directement ici.',\n  handoff_generic: 'Je transmets votre message à un membre de l\\'équipe, qui vous répondra ici.',\n  clarify:\n    \"Je peux vous aider à suivre une commande Bullman Equipment. Indiquez-moi votre numéro de commande (format S00000) et l'adresse e-mail utilisée lors de la commande.\",\n  thanks: 'Avec plaisir ! N\\'hésitez pas si vous avez une autre question.',\n  maintenance_ask:\n    \"Je vais transmettre votre demande d'assistance à notre équipe technique. Pour l'aider, pouvez-vous m'indiquer en un seul message : le produit concerné, votre numéro de commande (S00000) et une description du problème ? Je ne peux pas recevoir de photo : décrivez ce que vous constatez.\",\n  maintenance_done:\n    'Merci, j\\'ai transmis votre demande à notre équipe technique. Je ne peux pas établir de diagnostic : un technicien vous répondra ici.',\n  blocked_reply: 'Un conseiller vérifie votre demande et vous répond ici très rapidement.',\n  pending_validation:\n    'J\\'ai trouvé votre commande. Un conseiller vérifie la réponse avant de vous l\\'envoyer, vous la recevrez ici très rapidement.',\n  service_unavailable:\n    'Je ne peux pas consulter votre commande pour le moment. Un conseiller a été prévenu et vous répond ici.',\n  satisfaction_question: 'Êtes-vous satisfait de cette réponse ?',\n  satisfaction_text_hint: 'Êtes-vous satisfait de cette réponse ? Répondez Oui ou Non.',\n  satisfied: 'Merci pour votre retour ! N\\'hésitez pas si vous avez une autre question.',\n  ask_reason: 'Je suis désolé que cette réponse ne vous convienne pas. Pouvez-vous m\\'en dire la raison ?',\n  apology_handover:\n    'Merci pour ces précisions, et toutes nos excuses. Un responsable prend le relais et vous répond ici.',\n  manager_prefix: 'Message de l\\'équipe Bullman Equipment :',\n};\n\nfunction fixed(key) {\n  if (!Object.prototype.hasOwnProperty.call(FIXED, key)) {\n    throw new Error(`Message fixe inconnu : ${key}`);\n  }\n  return FIXED[key];\n}\n\nif (typeof module !== 'undefined' && module.exports) {\n  module.exports = { FIXED, fixed };\n}\n\n// ----- lib/channels.js -----\n// Propriétaire : R2\n// Entrée : 3 canaux -> un seul format NormalizedMessage (voir contracts/).\n// Sortie : composition du texte final et construction des requêtes d'envoi.\n// Le modèle n'envoie jamais rien : seul ce code construit les envois.\n\n/* global userKey, hmacSha256Hex, safeEqual, fixed */\n\nconst WA_TYPES = {\n  text: 'text', interactive: 'button', button: 'button',\n  audio: 'audio', voice: 'audio', image: 'image', video: 'image', sticker: 'sticker',\n  document: 'other', location: 'other', contacts: 'other', reaction: 'other', unsupported: 'other',\n};\n\nfunction baseMessage(channel, rawId, replyTo, settings) {\n  return {\n    channel,\n    user_key: userKey(channel, rawId, settings.user_key_salt),\n    reply_to: String(replyTo),\n    allowlisted: settings.security_allowlist.includes(String(rawId)),\n    text: null,\n    msg_type: 'other',\n    button_payload: null,\n    msg_id: null,\n    ts: new Date().toISOString(),\n  };\n}\n\n// ---------- WhatsApp Cloud API ----------\nfunction verifyWhatsAppSignature(rawBytes, header, appSecret) {\n  if (!appSecret || !header || !rawBytes) return false;\n  const expected = 'sha256=' + hmacSha256Hex(appSecret, rawBytes);\n  return safeEqual(expected, String(header).trim().toLowerCase());\n}\n\n// Sandbox 360dialog : pas de signature documentée. On exige donc un secret dans\n// l'adresse du webhook (?token=...), comparé à WHATSAPP_VERIFY_TOKEN.\nfunction verifyWebhookToken(query, secret) {\n  const token = query && query.token;\n  if (!secret || typeof token !== 'string' || !token) return false;\n  return safeEqual(token, String(secret));\n}\n\nfunction normalizeWhatsApp(body, settings) {\n  const out = [];\n  for (const entry of (body && body.entry) || []) {\n    for (const change of entry.changes || []) {\n      if (change.field !== 'messages') continue;\n      const value = change.value || {};\n      const contact = (value.contacts || [])[0] || {};\n      for (const m of value.messages || []) {\n        const rawId = m.from || m.from_user_id || contact.wa_id || contact.user_id;\n        if (!rawId) continue;\n        const msg = baseMessage('whatsapp', rawId, m.from || rawId, settings);\n        msg.msg_id = `wa:${m.id}`;\n        if (m.timestamp) msg.ts = new Date(Number(m.timestamp) * 1000).toISOString();\n        msg.msg_type = WA_TYPES[m.type] || 'other';\n        if (m.type === 'text') msg.text = m.text && m.text.body;\n        if (m.type === 'interactive') {\n          const r = (m.interactive && (m.interactive.button_reply || m.interactive.list_reply)) || {};\n          msg.button_payload = r.id || null;\n          msg.text = r.title || null;\n        }\n        if (m.type === 'button') {\n          msg.button_payload = (m.button && m.button.payload) || null;\n          msg.text = (m.button && m.button.text) || null;\n        }\n        out.push(msg);\n      }\n    }\n  }\n  // un message par exécution : les autres (rares) sont repris par Meta dans leurs propres webhooks\n  return out.slice(0, 1);\n}\n\n// ---------- Telegram (bot « client », canal de secours pour le jury) ----------\nfunction normalizeTelegram(update, settings) {\n  if (update && update.callback_query) {\n    const cq = update.callback_query;\n    const chatId = cq.message && cq.message.chat && cq.message.chat.id;\n    const msg = baseMessage('telegram_client', chatId, chatId, settings);\n    msg.msg_id = `tg:${update.update_id}`;\n    msg.msg_type = 'button';\n    msg.button_payload = ['SAT_YES', 'SAT_NO'].includes(cq.data) ? cq.data : null;\n    msg.text = cq.data === 'SAT_YES' ? 'Oui' : cq.data === 'SAT_NO' ? 'Non' : null;\n    msg.callback_query_id = cq.id;\n    return [msg];\n  }\n  const m = update && update.message;\n  if (!m || !m.chat) return [];\n  if (m.chat.type && m.chat.type !== 'private') return []; // jamais dans un groupe\n  const msg = baseMessage('telegram_client', m.chat.id, m.chat.id, settings);\n  msg.msg_id = `tg:${update.update_id}`;\n  if (m.date) msg.ts = new Date(m.date * 1000).toISOString();\n  if (typeof m.text === 'string') {\n    msg.msg_type = 'text';\n    msg.text = m.text.replace(/^\\/start\\b/, 'Bonjour').trim() || 'Bonjour';\n  } else if (m.voice || m.audio || m.video_note) msg.msg_type = 'audio';\n  else if (m.photo || m.video) msg.msg_type = 'image';\n  else if (m.sticker) msg.msg_type = 'sticker';\n  return [msg];\n}\n\n// ---------- Chat de test n8n (jury) ----------\nfunction normalizeChat(json, settings, nowMs) {\n  if (!json || (json.action && json.action !== 'sendMessage')) return [];\n  const session = String(json.sessionId || 'anonymous');\n  const msg = baseMessage('n8n_chat', session, session, settings);\n  msg.msg_type = 'text';\n  msg.text = String(json.chatInput || '');\n  msg.msg_id = `chat:${session}:${nowMs || Date.now()}:${Math.random().toString(36).slice(2, 8)}`;\n  return [msg];\n}\n\n// ---------- Composition du message final ----------\nfunction composeClientText(ctx, settings) {\n  const parts = [];\n  const state = (ctx.db && ctx.db.state) || {};\n  (ctx.db && ctx.db.outbox ? ctx.db.outbox : []).forEach((t) => parts.push(t));\n  const main = ctx.client_reply && ctx.client_reply.text\n    ? ctx.client_reply.text\n    : (ctx.reply_key ? fixed(ctx.reply_key) : null);\n  if (!main && !parts.length) return null;\n  if (main && !state.ai_disclosed) parts.push(fixed('ai_intro'));\n  if (main) parts.push(main);\n  const askSatisfaction = !!(ctx.client_reply && ctx.client_reply.ask_satisfaction);\n  if (askSatisfaction && ctx.msg.channel === 'n8n_chat') parts.push(fixed('satisfaction_text_hint'));\n  if (settings.demo_mode && ctx.msg.channel === 'n8n_chat' && ctx.agent && ctx.agent.checks_label) {\n    const ev = (ctx.agent.evidence || []).filter((e) => e.odoo_field !== 'règle')\n      .map((e) => `• ${e.fact} ← ${e.odoo_field} = ${e.value}`);\n    parts.push(['— Preuve (mode démo) — vérification par code : ' + ctx.agent.checks_label].concat(ev).join('\\n'));\n  }\n  return {\n    text: parts.join('\\n\\n'),\n    main_text: main,\n    ask_satisfaction: askSatisfaction && ctx.msg.channel !== 'n8n_chat',\n  };\n}\n\nfunction buildWhatsAppRequest(settings, to, text, withButtons) {\n  if (settings.whatsapp_provider === '360dialog') {\n    // Sandbox : texte libre seulement (boutons non garantis), 25 envois au maximum\n    const content = withButtons ? `${text}\\n\\n${fixed('satisfaction_text_hint')}` : text;\n    const dest = /^\\+?\\d+$/.test(String(to)) ? { to: String(to) } : { recipient: String(to) };\n    return {\n      url: 'https://waba-sandbox.360dialog.io/v1/messages',\n      body: Object.assign({ messaging_product: 'whatsapp', recipient_type: 'individual' }, dest,\n        { type: 'text', text: { body: content.slice(0, 4096) } }),\n    };\n  }\n  const url = `https://graph.facebook.com/${settings.whatsapp_graph_version}/${settings.whatsapp_phone_number_id}/messages`;\n  if (withButtons && text.length <= 1024) {\n    return {\n      url,\n      body: {\n        messaging_product: 'whatsapp', recipient_type: 'individual', to, type: 'interactive',\n        interactive: {\n          type: 'button',\n          body: { text },\n          action: { buttons: [\n            { type: 'reply', reply: { id: 'SAT_YES', title: 'Oui' } },\n            { type: 'reply', reply: { id: 'SAT_NO', title: 'Non' } },\n          ] },\n        },\n      },\n    };\n  }\n  const body = withButtons ? `${text}\\n\\n${fixed('satisfaction_text_hint')}` : text;\n  return {\n    url,\n    body: { messaging_product: 'whatsapp', recipient_type: 'individual', to, type: 'text', text: { preview_url: false, body: body.slice(0, 4096) } },\n  };\n}\n\nfunction parseWhatsAppSend(http) {\n  const status = http && (http.statusCode || http.status);\n  let body = http && (http.body !== undefined ? http.body : http.data);\n  try { if (typeof body === 'string') body = JSON.parse(body); } catch (e) { body = {}; }\n  // Meta répond 200, le Sandbox 360dialog répond 201\n  if ((status === 200 || status === 201) && body && body.messages && body.messages[0]) {\n    return { sent: true, provider_msg_id: body.messages[0].id };\n  }\n  const err = (body && body.error) || {};\n  // 131030 : destinataire hors liste autorisée ; 131047 : fenêtre de 24 h dépassée ; 190 : jeton expiré\n  return { sent: false, error: `${status || 'network'}:${err.code || ''}:${err.message || ''}`.slice(0, 200) };\n}\n\nif (typeof module !== 'undefined' && module.exports) {\n  module.exports = {\n    normalizeWhatsApp, normalizeTelegram, normalizeChat, verifyWhatsAppSignature, verifyWebhookToken,\n    composeClientText, buildWhatsAppRequest, parseWhatsAppSend,\n  };\n}\n\n// ----- corps du nœud -----\n// @owner R5\n// @libs hash, settings, messages, channels\nconst ctx = $('Décider').first().json;\nconst d = ctx.decision;\nlet feedback = d.feedback;\nlet update = d.update ? Object.assign({}, d.update) : null;\nif (ctx.deliver && ctx.deliver.channel === 'whatsapp' && $('WhatsApp — envoyer (gérant)').isExecuted) {\n  const r = parseWhatsAppSend($('WhatsApp — envoyer (gérant)').first().json);\n  if (!r.sent) {\n    feedback = `⚠️ Échec de l'envoi WhatsApp (${r.error}). Le cas reste ouvert. Si plus de 24 h se sont écoulées depuis le dernier message du client, WhatsApp refuse les messages libres.`;\n    update = update ? Object.assign(update, { status: 'awaiting_manager_text' }) : null;\n  }\n}\nconst arg = Object.assign({ case_id: (ctx.parsed && ctx.parsed.case_id) || 'NONE' }, update || {}, {\n  log: { execution_id: ctx.execution_id, channel: ctx.case_row ? ctx.case_row.channel : null, intent: 'manager_decision', outcome: d.decision || ctx.parsed.action },\n});\nreturn [{ json: Object.assign({}, ctx, { feedback, db_arg: sqlArg(arg) }) }];\n"
+      }
+    },
+    {
+      "id": "632a6fd3-011e-58f7-a03a-dc0ec21c4d55",
+      "name": "DB — mettre à jour cas",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        2400,
+        180
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "=SELECT agent.update_case(convert_from(decode('{{ $json.db_arg }}', 'base64'), 'UTF8')::jsonb) AS result;",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "REMPLACER-postgres",
+          "name": "Postgres agent"
+        }
+      }
+    },
+    {
+      "id": "e75d6300-f376-509f-9cd6-ec0c3f3548c0",
+      "name": "Retour au gérant",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        180
+      ],
+      "parameters": {
+        "jsCode": "// AUTO-GÉNÉRÉ par n8n/build_workflows.py depuis n8n/code/nodes/mgr_feedback.js\n// Ne pas modifier ici : modifier le dépôt puis relancer « make workflows ».\n\n// ----- corps du nœud -----\n// @owner R5\nconst ctx = $('Après envoi').first().json;\nreturn [{ json: { chat_id: ctx.settings.telegram_chat_id, text: ctx.feedback } }];\n"
+      }
+    },
+    {
+      "id": "c94b3f7c-cd46-57a4-a519-0b2b5404348e",
+      "name": "Telegram — retour au gérant",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2880,
+        180
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "REMPLACER-tg_manager",
+          "name": "Telegram bot gérant"
+        }
+      },
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Telegram — gérant": {
+      "main": [
+        [
+          {
+            "node": "Filtrer & interpréter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filtrer & interpréter": {
+      "main": [
+        [
+          {
+            "node": "Bouton cliqué ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bouton cliqué ?": {
+      "main": [
+        [
+          {
+            "node": "Accuser réception du bouton",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "DB — lire cas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Accuser réception du bouton": {
+      "main": [
+        [
+          {
+            "node": "DB — lire cas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DB — lire cas": {
+      "main": [
+        [
+          {
+            "node": "Décider",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Décider": {
+      "main": [
+        [
+          {
+            "node": "Envoyer au client ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Envoyer au client ?": {
+      "main": [
+        [
+          {
+            "node": "Canal WhatsApp ?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Après envoi",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Canal WhatsApp ?": {
+      "main": [
+        [
+          {
+            "node": "WhatsApp — envoyer (gérant)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Telegram — envoyer au client",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WhatsApp — envoyer (gérant)": {
+      "main": [
+        [
+          {
+            "node": "Après envoi",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram — envoyer au client": {
+      "main": [
+        [
+          {
+            "node": "Après envoi",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Après envoi": {
+      "main": [
+        [
+          {
+            "node": "DB — mettre à jour cas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DB — mettre à jour cas": {
+      "main": [
+        [
+          {
+            "node": "Retour au gérant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retour au gérant": {
+      "main": [
+        [
+          {
+            "node": "Telegram — retour au gérant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all",
+    "saveManualExecutions": true,
+    "timezone": "Europe/Paris",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "tags": [],
+  "meta": {
+    "generatedBy": "n8n/build_workflows.py"
+  }
+}
