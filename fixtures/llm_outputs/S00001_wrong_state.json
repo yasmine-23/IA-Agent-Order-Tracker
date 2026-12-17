@@ -1,0 +1,1 @@
+{"reply": "Bonne nouvelle : votre commande S00001 a bien été livrée.", "facts": [{"type": "state", "value": "delivered", "field": "shipments[0].shipment_state"}], "needs_human": false}

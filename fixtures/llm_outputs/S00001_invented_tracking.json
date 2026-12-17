@@ -1,0 +1,1 @@
+{"reply": "Votre colis est en route avec Colissimo, numéro de suivi 6A24031512399.", "facts": [{"type": "tracking", "value": "6A24031512399", "field": "shipments[0].tracking_ref"}], "needs_human": false}
