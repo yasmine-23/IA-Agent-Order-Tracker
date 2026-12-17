@@ -1,4 +1,4 @@
-# Bullman Support Agent — commandes de l'équipe (voir README.md)
+# Bullman Support Agent — commandes de l'équipe (voir README.md et TEAM.md)
 SHELL := /bin/bash
 DC := docker compose
 ODOO_SHELL := $(DC) exec -T odoo /entrypoint.sh odoo shell -d bullman --no-http

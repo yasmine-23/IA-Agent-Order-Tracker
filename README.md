@@ -21,7 +21,7 @@ flowchart LR
     M --> C
 ```
 
-Le détail est dans [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) et les contrats de données dans [`contracts/`](contracts/).
+Le détail est dans [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), la répartition de l'équipe dans [`TEAM.md`](TEAM.md) et les contrats de données dans [`contracts/`](contracts/).
 
 ## Installation pas à pas (jury compris, sans rien payer)
 
