@@ -1,6 +1,6 @@
 # Bullman Support Agent — HETIC 2026 « AI Agents for Founders »
 
-> **EN summary.** A WhatsApp customer-support agent for Bullman Equipment, an equipment seller running on Odoo. It answers "where is my order?" from the customer's Odoo order. **Code checks every fact before sending.** A human decides everything sensitive on Telegram, and can accept, rewrite or refuse each draft. The stack is 100 % free: Odoo Community, n8n Community, Groq free tier with open-weight `gpt-oss-120b`, Meta's WhatsApp test number, Telegram and ngrok free. Devpost documents are in English in [`docs/devpost/`](docs/devpost/).
+> **EN summary.** A WhatsApp customer-support agent for Bullman Equipment, an equipment seller running on Odoo. It answers "where is my order?" from the customer's Odoo order. **Code checks every fact before sending.** A human decides everything sensitive on Telegram, and can accept, rewrite or refuse each draft. The stack is 100 % free: Odoo Community, n8n Community, Groq free tier with open-weight `gpt-oss-120b`, WhatsApp through the 360dialog test sandbox (or Meta's test number), Telegram and ngrok free. Devpost documents are in English in [`docs/devpost/`](docs/devpost/).
 
 **Tâche en une phrase** : un agent IA qui répond sur WhatsApp aux questions SAV des clients de Bullman Equipment à partir de leur commande Odoo, vérifie chaque fait par code avant l'envoi, et laisse un humain décider de tout ce qui est sensible.
 
@@ -49,7 +49,7 @@ Les scénarios prêts à rejouer sont dans [`docs/devpost/REPRODUCIBLE_EXAMPLE.m
 
 | Commande | Contenu | Réseau ou quota |
 |---|---|---|
-| `make test-js` | 118 tests : garde-fous, vérificateur, agent (réponses enregistrées), canaux, gérant, contrats | aucun |
+| `make test-js` | 124 tests : garde-fous, vérificateur, agent (réponses enregistrées), canaux, gérant, contrats | aucun |
 | `make test-sql` | limiteur, verrou, mémoire, cas, boîte d'envoi, purge | aucun |
 | `make odoo-test` | 7 tests du module Odoo (double facteur, aucune lecture directe, date dépassée) | aucun |
 | `make test-sim` | **20 scénarios de bout en bout** sur les workflows exportés, avec le vrai Odoo et la vraie base (Groq, WhatsApp et Telegram simulés) | aucun quota |
