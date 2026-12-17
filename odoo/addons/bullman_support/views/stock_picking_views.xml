@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_picking_form_bullman_support" model="ir.ui.view">
+        <field name="name">stock.picking.form.bullman.support</field>
+        <field name="model">stock.picking</field>
+        <field name="inherit_id" ref="stock.view_picking_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//notebook" position="inside">
+                <page string="Suivi client (agent SAV)" name="bullman_support"
+                      invisible="picking_type_code != 'outgoing'">
+                    <group>
+                        <group string="Livraison">
+                            <field name="bullman_expected_delivery_date"/>
+                            <field name="bullman_delivered_at"/>
+                            <field name="bullman_pickup_point"/>
+                            <field name="bullman_tracking_url" widget="url"/>
+                        </group>
+                        <group string="Retard et position">
+                            <field name="bullman_delay_status"/>
+                            <field name="bullman_delay_reason" invisible="bullman_delay_status != 'delayed'"/>
+                            <field name="bullman_last_location"/>
+                            <field name="bullman_last_location_at"/>
+                        </group>
+                    </group>
+                    <div class="text-muted">
+                        Ces champs sont lus par l'agent SAV. Ne saisissez que des faits vérifiés :
+                        l'agent les répète tels quels au client.
+                    </div>
+                </page>
+            </xpath>
+        </field>
+    </record>
+</odoo>

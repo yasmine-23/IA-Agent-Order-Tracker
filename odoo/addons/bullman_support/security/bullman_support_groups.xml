@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Groupe donné au seul utilisateur technique de l'agent n8n.
+         Ce groupe ne donne AUCUN droit direct sur les modèles : il autorise
+         seulement l'appel de sale.order.bullman_order_lookup (vérifié dans le code). -->
+    <record id="group_support_api" model="res.groups">
+        <field name="name">Bullman Support API (lecture seule)</field>
+        <field name="comment">Utilisateur technique (portail) de l'agent SAV. Aucun droit direct : seule la méthode bullman_order_lookup. Utiliser une clé API « lecture seule » (préfixe ro_).</field>
+    </record>
+</odoo>

@@ -1,0 +1,39 @@
+{
+    "order_ref": "S00003",
+    "order_state": "confirmed",
+    "customer_first_name": "L\u00e9a",
+    "order_date": "2026-12-09",
+    "commitment_date": null,
+    "commitment_date_passed": false,
+    "amount_total": 447.35,
+    "currency": "EUR",
+    "delivery_status": "full",
+    "lines": [
+        {
+            "product": "[BE-HP200] Nettoyeur haute pression HP-200",
+            "qty_ordered": 1.0,
+            "qty_delivered": 1.0
+        }
+    ],
+    "shipments": [
+        {
+            "shipment_ref": "WH/OUT/00003",
+            "shipment_state": "shipped",
+            "carrier": "Mondial Relay",
+            "tracking_ref": "MR40912345",
+            "tracking_url": "https://tracking.example.com/MR40912345",
+            "shipped_at": "2026-12-12T15:00:00+01:00",
+            "planned_ship_date": null,
+            "planned_ship_date_passed": false,
+            "eta": null,
+            "eta_passed": false,
+            "delivered_at": null,
+            "delay_status": "on_time",
+            "delay_reason": null,
+            "last_location": "Point relais",
+            "last_location_at": "2026-12-15T11:05:00+01:00",
+            "pickup_point": "Relais Tabac de la Gare, Nantes"
+        }
+    ],
+    "read_at": "2026-12-16T15:57:17+01:00"
+}

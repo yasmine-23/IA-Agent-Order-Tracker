@@ -1,0 +1,39 @@
+{
+    "order_ref": "S00006",
+    "order_state": "confirmed",
+    "customer_first_name": "Nathan",
+    "order_date": "2026-12-14",
+    "commitment_date": "2026-12-22",
+    "commitment_date_passed": false,
+    "amount_total": 642.85,
+    "currency": "EUR",
+    "delivery_status": "pending",
+    "lines": [
+        {
+            "product": "[BE-PC16] Perceuse \u00e0 colonne PC-16",
+            "qty_ordered": 1.0,
+            "qty_delivered": 0.0
+        }
+    ],
+    "shipments": [
+        {
+            "shipment_ref": "WH/OUT/00005",
+            "shipment_state": "ready_to_ship",
+            "carrier": null,
+            "tracking_ref": null,
+            "tracking_url": null,
+            "shipped_at": null,
+            "planned_ship_date": "2026-12-18",
+            "planned_ship_date_passed": false,
+            "eta": "2026-12-21",
+            "eta_passed": false,
+            "delivered_at": null,
+            "delay_status": "on_time",
+            "delay_reason": null,
+            "last_location": null,
+            "last_location_at": null,
+            "pickup_point": null
+        }
+    ],
+    "read_at": "2026-12-16T15:57:17+01:00"
+}

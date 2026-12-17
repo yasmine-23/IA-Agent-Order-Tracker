@@ -1,0 +1,44 @@
+{
+    "order_ref": "S00009",
+    "order_state": "confirmed",
+    "customer_first_name": "Emma",
+    "order_date": "2026-12-02",
+    "commitment_date": null,
+    "commitment_date_passed": true,
+    "amount_total": 492.2,
+    "currency": "EUR",
+    "delivery_status": "full",
+    "lines": [
+        {
+            "product": "[BE-HP200] Nettoyeur haute pression HP-200",
+            "qty_ordered": 1.0,
+            "qty_delivered": 1.0
+        },
+        {
+            "product": "[BE-FLT3] Lot de 3 filtres pour compresseur",
+            "qty_ordered": 1.0,
+            "qty_delivered": 1.0
+        }
+    ],
+    "shipments": [
+        {
+            "shipment_ref": "WH/OUT/00009",
+            "shipment_state": "shipped",
+            "carrier": "DHL Express",
+            "tracking_ref": "JD014600006459876543",
+            "tracking_url": "https://tracking.example.com/JD014600006459876543",
+            "shipped_at": "2026-12-06T15:00:00+01:00",
+            "planned_ship_date": null,
+            "planned_ship_date_passed": false,
+            "eta": null,
+            "eta_passed": true,
+            "delivered_at": null,
+            "delay_status": "unknown",
+            "delay_reason": null,
+            "last_location": null,
+            "last_location_at": null,
+            "pickup_point": null
+        }
+    ],
+    "read_at": "2026-12-16T15:57:17+01:00"
+}

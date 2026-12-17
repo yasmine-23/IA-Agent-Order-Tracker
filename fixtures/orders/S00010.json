@@ -1,0 +1,39 @@
+{
+    "order_ref": "S00010",
+    "order_state": "confirmed",
+    "customer_first_name": "Jules",
+    "order_date": "2026-08-13",
+    "commitment_date": null,
+    "commitment_date_passed": false,
+    "amount_total": 1368.5,
+    "currency": "EUR",
+    "delivery_status": "full",
+    "lines": [
+        {
+            "product": "[BE-GE3K] Groupe \u00e9lectrog\u00e8ne 3 kW",
+            "qty_ordered": 1.0,
+            "qty_delivered": 1.0
+        }
+    ],
+    "shipments": [
+        {
+            "shipment_ref": "WH/OUT/00010",
+            "shipment_state": "shipped",
+            "carrier": "Geodis",
+            "tracking_ref": "GEO7700987654",
+            "tracking_url": "https://tracking.example.com/GEO7700987654",
+            "shipped_at": "2026-08-18T15:00:00+02:00",
+            "planned_ship_date": null,
+            "planned_ship_date_passed": false,
+            "eta": null,
+            "eta_passed": false,
+            "delivered_at": "2026-08-21T14:00:00+02:00",
+            "delay_status": "on_time",
+            "delay_reason": null,
+            "last_location": null,
+            "last_location_at": null,
+            "pickup_point": null
+        }
+    ],
+    "read_at": "2026-12-16T15:57:17+01:00"
+}
