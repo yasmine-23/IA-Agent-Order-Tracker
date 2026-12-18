@@ -7,8 +7,8 @@ Image exportée : [`img/architecture_flux_client.png`](img/architecture_flux_cli
 ```mermaid
 flowchart TD
     subgraph IN["1 · Réception (R2)"]
-        WA[WhatsApp Cloud API<br/>numéro de test] -->|webhook signé HMAC| NG[ngrok<br/>domaine fixe]
-        NG --> NWA[Normaliser WhatsApp<br/>vérif. X-Hub-Signature-256]
+        WA[WhatsApp<br/>Cloud API Meta ou Sandbox 360dialog] -->|webhook HTTPS| NG[ngrok<br/>domaine fixe = N8N_PUBLIC_URL]
+        NG --> NWA[Normaliser WhatsApp<br/>Meta : signature X-Hub-Signature-256<br/>360dialog : secret dans l'adresse]
         TGC[Telegram bot client] --> NTG[Normaliser Telegram]
         CH[Chat de test n8n<br/>jury] --> NCH[Normaliser chat]
     end
@@ -33,6 +33,30 @@ flowchart TD
     CASE[Cas E/H/V → Telegram gérant R5<br/>preuves + boutons]
     SEND & FIX1 & ASK & NF & BLK --> END[(DB — fin de tour<br/>journal SANS texte · mémoire 8 msgs)]
 ```
+
+## WhatsApp : deux fournisseurs, un seul code
+
+Le canal WhatsApp fonctionne avec deux fournisseurs, choisis par la variable `WHATSAPP_PROVIDER` (`.env`). Le reste du pipeline ne change pas : seuls la réception, le contrôle d'entrée et l'envoi diffèrent (`n8n/code/lib/channels.js`, `n8n/code/nodes/main_norm_whatsapp.js`).
+
+| | `meta` (par défaut) | `360dialog` (utilisé pour la démo) |
+|---|---|---|
+| Pourquoi | API officielle de Meta | Meta exige la vérification d'une entreprise réelle (erreur 131031) : le Sandbox 360dialog permet de tester sans compte vérifié |
+| Contrôle d'entrée | Signature HMAC `X-Hub-Signature-256` sur le corps brut, avec `WHATSAPP_APP_SECRET` | Secret dans l'adresse du webhook (`?token=`), comparé à `WHATSAPP_VERIFY_TOKEN` en temps constant |
+| Envoi | `graph.facebook.com/<version>/<phone_number_id>/messages` | `waba-sandbox.360dialog.io/v1/messages` |
+| Satisfaction | Boutons interactifs Oui / Non | Texte « Répondez Oui ou Non » |
+| Credential n8n | `WhatsApp Cloud API (bearer)` : `Authorization: Bearer …` | Même nom : `D360-API-KEY: …` |
+| Limites | 5 destinataires de test | 1 téléphone, 25 envois au maximum |
+
+Un message sans signature valide (Meta) ou sans le bon secret (360dialog) s'arrête au nœud « Normaliser WhatsApp » : rien n'est lu ni envoyé.
+
+## Adresse publique de n8n
+
+Les trois canaux et le chat du jury passent par **une seule adresse publique** : le domaine ngrok, déclaré dans `N8N_PUBLIC_URL` (par exemple `https://xxx.ngrok-free.dev/`). `docker-compose.yml` la transmet à n8n sous le nom `WEBHOOK_URL`. n8n s'en sert pour :
+- enregistrer le webhook du bot Telegram client à l'activation du workflow ;
+- afficher l'adresse du chat de test (`<N8N_PUBLIC_URL>webhook/<id>/chat`) ;
+- construire l'adresse du webhook WhatsApp (`<N8N_PUBLIC_URL>webhook/whatsapp`).
+
+Sans cette variable, n8n utilise `http://localhost:5678/`, qui suffit pour travailler en local mais pas pour recevoir des messages. Odoo et PostgreSQL ne sont jamais exposés.
 
 ## Boucle du gérant (workflow « 2. Décisions du gérant »)
 

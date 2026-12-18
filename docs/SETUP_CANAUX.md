@@ -11,7 +11,7 @@ Propriétaires : R2 (WhatsApp, ngrok, Telegram client), R4 (Groq), R5 (Telegram 
 | `Postgres agent` | Postgres | Host `db`, Database `agent`, User `agent`, Password = `AGENT_DB_PASSWORD`, Port 5432, SSL désactivé |
 | `Odoo API (bearer)` | Header Auth | Name `Authorization`, Value `bearer ro_…` (sortie de `make api-key`) |
 | `Groq API (bearer)` | Header Auth | Name `Authorization`, Value `Bearer gsk_…` |
-| `WhatsApp Cloud API (bearer)` | Header Auth | Name `Authorization`, Value `Bearer <jeton de l'utilisateur système>` |
+| `WhatsApp Cloud API (bearer)` | Header Auth | **Meta** : Name `Authorization`, Value `Bearer <jeton de l'utilisateur système>`. **360dialog** : Name `D360-API-KEY`, Value = la clé seule |
 | `Telegram bot client` | Telegram API | jeton du bot client (@BotFather) |
 | `Telegram bot gérant` | Telegram API | jeton du bot gérant (@BotFather) |
 
@@ -31,14 +31,26 @@ Propriétaires : R2 (WhatsApp, ngrok, Telegram client), R4 (Groq), R5 (Telegram 
    - ouvrez dans un navigateur **privé** `https://api.telegram.org/bot<JETON>/getUpdates` (le jeton est dans l'adresse : ne faites **aucune capture**) ;
    - relevez `message.chat.id` et `message.from.id` ;
    - mettez-les dans `.env` (`TELEGRAM_MANAGER_CHAT_ID` et `TELEGRAM_MANAGER_USER_ID`), puis `docker compose up -d n8n`.
-3. Le déclencheur Telegram de n8n enregistre lui-même le webhook à l'activation du workflow. Pour cela, `WEBHOOK_URL` (le domaine ngrok) doit être en https.
+3. Le déclencheur Telegram de n8n enregistre lui-même le webhook à l'activation du workflow. Pour cela, `N8N_PUBLIC_URL` doit contenir le domaine ngrok en https (voir la section ngrok).
 
 ## ngrok (R2)
 
 1. Créez un compte gratuit sur https://ngrok.com et récupérez le **Authtoken**.
 2. Dans **Domains**, notez votre domaine de développement fixe (`xxx.ngrok-free.dev`). Il ne change pas quand l'agent redémarre.
-3. Remplissez `NGROK_AUTHTOKEN` et `NGROK_DOMAIN` dans `.env`, puis lancez `make tunnel` et `docker compose up -d n8n`.
-4. Limites gratuites : 1 Go sortant par mois et un seul utilisateur. Odoo n'est **jamais** exposé ; seul n8n l'est.
+3. Remplissez dans `.env` :
+   - `NGROK_AUTHTOKEN` : le Authtoken (secret) ;
+   - `NGROK_DOMAIN` : le domaine, **sans** `https://` (exemple : `xxx.ngrok-free.dev`) ;
+   - `N8N_PUBLIC_URL` : le même domaine, **avec** `https://` et une barre finale (exemple : `https://xxx.ngrok-free.dev/`).
+4. Lancez `make tunnel`, puis `docker compose up -d n8n` pour que n8n relise `.env`.
+5. Vérifiez que n8n a pris la bonne adresse :
+   ```bash
+   docker compose exec -T n8n printenv WEBHOOK_URL
+   ```
+   La commande doit afficher votre domaine ngrok. Si elle affiche `http://localhost:5678/`, `N8N_PUBLIC_URL` est vide ou n8n n'a pas été redémarré.
+
+6. Limites gratuites : 1 Go sortant par mois et un seul utilisateur. Odoo n'est **jamais** exposé ; seul n8n l'est.
+
+**Pourquoi `N8N_PUBLIC_URL`** : `docker-compose.yml` la transmet à n8n sous le nom `WEBHOOK_URL`. n8n l'utilise pour enregistrer le webhook Telegram, construire l'adresse du webhook WhatsApp et afficher l'URL du chat de test. Sans elle, n8n reste sur `http://localhost:5678/` : le travail en local fonctionne, mais aucun message extérieur n'arrive.
 
 ## WhatsApp Cloud API, numéro de test (R2)
 
@@ -65,9 +77,9 @@ Propriétaires : R2 (WhatsApp, ngrok, Telegram client), R4 (Groq), R5 (Telegram 
 À utiliser si Meta restreint le compte de test (erreur 131031, vérification d'entreprise exigée).
 
 1. Envoyez `START` sur WhatsApp au +55 11 4673-3492 : la clé API arrive en réponse. C'est un **secret**.
-2. Dans `.env` : `WHATSAPP_PROVIDER=360dialog` et un `WHATSAPP_VERIFY_TOKEN` long et aléatoire (`openssl rand -hex 16`). La variable `WHATSAPP_PROVIDER` doit aussi être transmise au conteneur n8n.
+2. Dans `.env` : `WHATSAPP_PROVIDER=360dialog` et un `WHATSAPP_VERIFY_TOKEN` long et aléatoire (`openssl rand -hex 16`). `docker-compose.yml` transmet déjà ces deux variables au conteneur n8n ; relancez `docker compose up -d n8n` après les avoir changées.
 3. Dans n8n, Credential `WhatsApp Cloud API (bearer)` (même nom), type Header Auth : Name `D360-API-KEY`, Value = la clé seule, **sans** « Bearer ».
-4. Workflow 1 actif et ngrok lancé, puis `bash scripts/set_360dialog_webhook.sh`.
+4. Workflow 1 actif, ngrok lancé et `N8N_PUBLIC_URL` remplie, puis `bash scripts/set_360dialog_webhook.sh`. Le script enregistre `https://<NGROK_DOMAIN>/webhook/whatsapp?token=<secret>` auprès de 360dialog ; la clé est demandée sans être affichée.
 5. Limites : 25 envois au maximum selon la documentation, un seul téléphone (celui qui a envoyé START), réponses Oui/Non en texte.
 6. Sécurité : la signature de Meta est remplacée par un secret dans l'adresse du webhook. Sans ce secret, la requête est ignorée.
 
@@ -76,7 +88,7 @@ Pour revenir à Meta : `WHATSAPP_PROVIDER=meta` et remettre le jeton Meta dans l
 ## Le jury (sans WhatsApp)
 
 Le jury ne peut pas écrire au numéro de test (5 destinataires au maximum). Il utilise :
-- le **chat de test public** du workflow 1 (URL du nœud « Chat de test (jury) », accessible via ngrok pendant la période d'évaluation) ;
+- le **chat de test public** du workflow 1, à l'adresse `<N8N_PUBLIC_URL>webhook/05376c21-6368-5c8a-a306-3393d1a9dee9/chat`, accessible via ngrok pendant la période d'évaluation (ngrok affiche d'abord une page d'avertissement : cliquer sur **Visit Site**) ;
 - ou le **bot Telegram client**.
 
 En mode démo (`DEMO_MODE=true`), le chat affiche sous chaque réponse la **preuve** : fait, puis champ Odoo, puis valeur.
