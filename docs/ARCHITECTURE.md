@@ -2,6 +2,8 @@
 
 ## Flux détaillé (workflow « 1. Messages clients »)
 
+Image exportée : [`img/architecture_flux_client.png`](img/architecture_flux_client.png)
+
 ```mermaid
 flowchart TD
     subgraph IN["1 · Réception (R2)"]
@@ -33,6 +35,8 @@ flowchart TD
 ```
 
 ## Boucle du gérant (workflow « 2. Décisions du gérant »)
+
+Image exportée : [`img/architecture_boucle_gerant.png`](img/architecture_boucle_gerant.png)
 
 ```mermaid
 flowchart LR
