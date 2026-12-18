@@ -105,7 +105,10 @@ test('T2 commande en retard : cause et nouvelle date issues d\'Odoo', { skip }, 
   log('T2', 'S00002 (retard)', 'retard + cause + date', r, reply(r).outcome === 'answered');
   assert.equal(reply(r).outcome, 'answered');
   assert.match(reply(r).text, /incident chez le transporteur/);
-  assert.match(reply(r).text, /19\/12\/2026/);
+  // La date dépend du jour du seed (aujourd'hui + 3) : on vérifie qu'elle est annoncée ET tracée vers Odoo.
+  const eta = reply(r).text.match(/Livraison estimée le (\d{2}\/\d{2}\/\d{4})/);
+  assert.ok(eta, 'nouvelle date de livraison annoncée');
+  assert.ok(reply(r).text.includes(`date ${eta[1]} ← shipments[0].eta`), 'date tracée vers le champ eta d\'Odoo');
 });
 
 test('T3 mauvais e-mail : réponse neutre, aucun appel au modèle', { skip }, async () => {
