@@ -4,11 +4,13 @@ Projet **Bullman Support Agent**, équipe HETIC 2026.
 
 | Personne | Rôle | Branche |
 |---|---|---|
-| Fatiha | R1 : Odoo et infra | `r1-odoo` |
-| Yasmine | R2 : canaux et workflows | `r2-canaux` |
-| Sara | R3 : garde-fous | `r3-garde-fous` |
-| Takwa | R4 : IA et vérificateur | `r4-ia` |
-| Firas | R5 : gérant et livrables (prépare le dépôt) | `r5-gerant` |
+| Fatiha | R1 : Odoo et infra | `feature/odoo-infra` |
+| Yasmine | R2 : canaux et workflows | `feature/channels` |
+| Sara | R3 : garde-fous | `feature/guardrails` |
+| Takwa | R4 : IA et vérificateur | `feature/ai-agent` |
+| Firas | R5 : gérant et livrables (prépare le dépôt) | `feature/manager-review` |
+
+Les correctifs passent par des branches courtes `fix/<sujet>` ou `docs/<sujet>` (ex. `fix/verifier-dates-fr`).
 
 **Règle d'or : personne ne pousse directement sur `main`.** On pousse sur sa branche, puis on ouvre une Pull Request (PR), relue par son binôme.
 
