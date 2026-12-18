@@ -355,7 +355,9 @@ function verify(reply, order, today, opts) {
     const v = norm(f && f.value).trim();
     if (!v) return;
     const pool = norm(JSON.stringify(order || {}));
-    const dp = dateParts(v);
+    // le modèle écrit souvent ses dates au format client (JJ/MM/AAAA) : même contrôle, la date doit être dans Odoo
+    const fr = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(v);
+    const dp = dateParts(v) || (fr && { y: +fr[3], mo: +fr[2], d: +fr[1] });
     const asDate = dp && idx.dates.find((x) => x.iso === `${dp.y}-${pad(dp.mo)}-${pad(dp.d)}`);
     if (pool.includes(v) || asDate) ok(`fait déclaré « ${f.value} »`, f.field || 'déclaré par le modèle', f.value);
     else ko(`fait déclaré « ${f.value} »`, 'declared_fact_untraceable');

@@ -139,3 +139,13 @@ test('tous les gabarits passent le vérificateur sur les 9 commandes non annulé
   }
   assert.equal(T.templateReply(order('S00005')), null, 'commande annulée : jamais de réponse automatique');
 });
+
+test('fait déclaré au format JJ/MM/AAAA : accepté si la date est dans Odoo, refusé sinon', () => {
+  const o = JSON.parse(JSON.stringify(require('../../fixtures/orders/S00008.json')));
+  const d = o.shipments[0].delivered_at.slice(0, 10).split('-').reverse().join('/');
+  const reply = `Votre commande S00008 a bien été livrée le ${d}.`;
+  const ok = V.verify(reply, o, '2026-12-31', { declaredFacts: [{ type: 'date', value: d, field: 'shipments[0].delivered_at' }] });
+  assert.equal(ok.ok, true);
+  const ko = V.verify(reply, o, '2026-12-31', { declaredFacts: [{ type: 'date', value: '01/01/2027', field: 'shipments[0].eta' }] });
+  assert.equal(ko.ok, false);
+});
