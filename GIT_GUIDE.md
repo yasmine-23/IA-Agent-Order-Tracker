@@ -57,7 +57,7 @@ git config --global core.autocrlf input
 
 Le projet est découpé en 5 paquets : `1_Fatiha…zip`, `2_Yasmine…zip`, `3_Sara…zip`, `4_Takwa…zip` et `5_Firas…zip`. Le paquet de Firas contient le **socle commun** (dossier `00_socle/`) et sa partie R5 (dossier `R5_firas/`).
 
-1. Sur GitHub, choisissez **New repository**, nommez-le `bullman-support-agent`, en **Public**, **sans** README, `.gitignore` ni licence.
+1. Sur GitHub, choisissez **New repository**, nommez-le `IA-Agent-Order-Tracker`, en **Public**, **sans** README, `.gitignore` ni licence.
 2. Dans le terminal :
 
 ```bash
@@ -69,9 +69,9 @@ git init -b main
 git add -A
 git status                         # vérifier que .env N'APPARAÎT PAS
 git commit -m "Socle commun : README, Makefile, contrats, guides"
-git remote add origin https://github.com/<compte>/bullman-support-agent.git
+git remote add origin https://github.com/yasmine-23/IA-Agent-Order-Tracker.git
 git push -u origin main
-for b in r1-odoo r2-canaux r3-garde-fous r4-ia r5-gerant; do git branch "$b"; git push -u origin "$b"; done
+for b in feature/odoo-infra feature/channels feature/guardrails feature/ai-agent feature/manager-review; do git branch "$b"; git push -u origin "$b"; done
 ```
 
 3. Dans **Settings → Collaborators**, invitez Fatiha, Yasmine, Sara et Takwa.
@@ -86,9 +86,9 @@ Chacun pousse **son paquet** sur **sa branche**, puis Firas fusionne les 5 branc
 Chaque personne fait ceci (exemple pour Fatiha ; adaptez le nom du zip et la branche) :
 
 ```bash
-git clone https://github.com/<compte>/bullman-support-agent.git
-cd bullman-support-agent
-git switch r1-odoo
+git clone https://github.com/yasmine-23/IA-Agent-Order-Tracker.git
+cd IA-Agent-Order-Tracker
+git switch feature/odoo-infra
 unzip ../1_Fatiha_R1_odoo.zip -d /tmp/paquet
 cp -r /tmp/paquet/1_Fatiha_R1_odoo/bullman-support-agent/. .
 git add -A
@@ -97,21 +97,21 @@ git commit -m "R1: import du paquet Fatiha (Odoo et infra)"
 git push
 ```
 
-Pour Firas, la partie R5 est dans `5_Firas_R5_gerant_et_socle/R5_firas/bullman-support-agent/`, à copier sur la branche `r5-gerant`.
+Pour Firas, la partie R5 est dans `5_Firas_R5_gerant_et_socle/R5_firas/bullman-support-agent/`, à copier sur la branche `feature/manager-review`.
 
 Ensuite Firas, sur GitHub, ouvre et fusionne une Pull Request par branche, **dans l'ordre** :
-1. `r1-odoo` ;
-2. `r3-garde-fous` ;
-3. `r2-canaux` ;
-4. `r4-ia` ;
-5. `r5-gerant`.
+1. `feature/odoo-infra` ;
+2. `feature/guardrails` ;
+3. `feature/channels` ;
+4. `feature/ai-agent` ;
+5. `feature/manager-review`.
 
 Une fois tout fusionné, **tout le monde** se met à jour :
 
 ```bash
 git switch <ma-branche>
 git pull origin main               # le projet COMPLET est maintenant sur votre branche
-node --test tests/js/*.test.js     # 118 tests verts = assemblage réussi
+node --test tests/js/*.test.js     # 185 tests verts = assemblage réussi
 ```
 
 Firas active **maintenant** la protection de `main` dans **Settings → Branches → Add branch protection rule** :
@@ -124,9 +124,9 @@ Firas active **maintenant** la protection de `main` dans **Settings → Branches
 ## 3. Tout le monde : récupérer le projet (une seule fois)
 
 ```bash
-git clone https://github.com/<compte>/bullman-support-agent.git
-cd bullman-support-agent
-git switch <ma-branche>            # ex. : git switch r1-odoo
+git clone https://github.com/yasmine-23/IA-Agent-Order-Tracker.git
+cd IA-Agent-Order-Tracker
+git switch <ma-branche>            # ex. : git switch feature/odoo-infra
 cp .env.example .env               # .env est ignoré par Git : il ne sera jamais poussé
 ```
 
@@ -176,9 +176,9 @@ La fusion se fait quand la CI est verte et que le binôme a approuvé.
 
 ## 5. Commandes par personne
 
-### Fatiha (R1, branche `r1-odoo`)
+### Fatiha (R1, branche `feature/odoo-infra`)
 ```bash
-git switch r1-odoo && git pull && git pull origin main
+git switch feature/odoo-infra && git pull && git pull origin main
 make up && make odoo-init && make seed          # (WSL / macOS / Linux)
 make odoo-test                                  # 0 failed
 node --test tests/js/contracts.test.js
@@ -189,9 +189,9 @@ git push
 ```
 ⚠️ La clé `ro_…` de `make api-key` va **uniquement** dans n8n. Ne lancez pas `git add` sur une sortie de terminal qui la contient.
 
-### Yasmine (R2, branche `r2-canaux`)
+### Yasmine (R2, branche `feature/channels`)
 ```bash
-git switch r2-canaux && git pull && git pull origin main
+git switch feature/channels && git pull && git pull origin main
 make tunnel                                     # ngrok
 python3 n8n/build_workflows.py && bash scripts/n8n_import.sh
 node --test tests/js/channels_manager.test.js
@@ -202,9 +202,9 @@ git push
 ```
 ⚠️ Ne commitez jamais une capture de la page Meta ou de `getUpdates` : les jetons y sont visibles.
 
-### Sara (R3, branche `r3-garde-fous`)
+### Sara (R3, branche `feature/guardrails`)
 ```bash
-git switch r3-garde-fous && git pull && git pull origin main
+git switch feature/guardrails && git pull && git pull origin main
 node --test tests/js/guard.test.js
 make test-sql
 python3 n8n/build_workflows.py                  # si guard.js ou messages.js a changé
@@ -215,9 +215,9 @@ git push
 ```
 ⚠️ Les phrases de test doivent être **inventées** ou anonymisées : jamais de vrai nom, numéro ou e-mail (seulement `@example.com`).
 
-### Takwa (R4, branche `r4-ia`)
+### Takwa (R4, branche `feature/ai-agent`)
 ```bash
-git switch r4-ia && git pull && git pull origin main
+git switch feature/ai-agent && git pull && git pull origin main
 node --test tests/js/verifier.test.js tests/js/agent.test.js
 python3 n8n/build_workflows.py                  # si prompts/ ou lib/ a changé
 bash scripts/scan_secrets.sh
@@ -227,9 +227,9 @@ git push
 ```
 ⚠️ Les sorties du modèle enregistrées dans `fixtures/llm_outputs/` ne doivent contenir aucune clé (`gsk_…`). Le scan le vérifie.
 
-### Firas (R5, branche `r5-gerant`)
+### Firas (R5, branche `feature/manager-review`)
 ```bash
-git switch r5-gerant && git pull && git pull origin main
+git switch feature/manager-review && git pull && git pull origin main
 node --test tests/js/channels_manager.test.js
 ODOO_TEST_KEY=<clé ro_ fournie à l'oral par Fatiha> make test-sim    # ne pas l'écrire dans un fichier
 bash scripts/scan_secrets.sh

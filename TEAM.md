@@ -14,7 +14,7 @@ Chaque rôle a **ses fichiers**, **ses tests** et **des données simulées**. Il
 
 Chacun a sa mission détaillée dans `equipe/MISSION_<prénom>.md` et les commandes Git dans `GIT_GUIDE.md`.
 
-> **Tout le code est déjà écrit et testé** : 118 tests JS, tests SQL, 7 tests Odoo, 20 scénarios de bout en bout, et un passage dans un **vrai n8n 2.50.14** relié à un **vrai Odoo 20** (voir `docs/VALIDATION.md`). Le travail de chacun consiste à **l'installer, le comprendre, le brancher sur les vrais comptes gratuits, le tester dans n8n, l'améliorer et le défendre devant le jury**. Pendant la démo, chacun doit pouvoir expliquer ses fichiers.
+> **Tout le code est déjà écrit et testé** : 185 tests JS, tests SQL, 7 tests Odoo, 20 scénarios de bout en bout, et un passage dans un **vrai n8n 2.50.14** relié à un **vrai Odoo 20** (voir `docs/VALIDATION.md`). Le travail de chacun consiste à **l'installer, le comprendre, le brancher sur les vrais comptes gratuits, le tester dans n8n, l'améliorer et le défendre devant le jury**. Pendant la démo, chacun doit pouvoir expliquer ses fichiers.
 
 ---
 
@@ -23,7 +23,7 @@ Chacun a sa mission détaillée dans `equipe/MISSION_<prénom>.md` et les comman
 1. Lire `README.md`, `contracts/README.md` et sa propre section ci-dessous.
 2. `cp .env.example .env`, puis remplir uniquement les lignes de son rôle. Le fichier `.env` n'est **jamais** commité.
 3. Installer les prérequis : Docker, Node 22, Python 3.11 ou plus, `make`. Installer aussi [gitleaks](https://github.com/gitleaks/gitleaks).
-4. Utiliser une branche par rôle (`r1-odoo`, `r2-canaux`, `r3-garde-fous`, `r4-ia`, `r5-gerant`). Les PR vers `main` sont relues par le binôme et la CI doit être verte.
+4. Utiliser une branche par rôle (`feature/odoo-infra`, `feature/channels`, `feature/guardrails`, `feature/ai-agent`, `feature/manager-review`). Les PR vers `main` sont relues par le binôme et la CI doit être verte.
 5. Avant **chaque** push : `make test && make scan`.
 6. **Ne jamais modifier le code dans l'éditeur n8n.** Modifier les fichiers de `n8n/code/`, puis lancer `make workflows` et `make import`.
 7. Aucun secret ne circule dans le groupe de discussion. Chacun crée ses propres comptes gratuits de développement (Groq, bots Telegram de test).
