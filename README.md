@@ -61,14 +61,14 @@ Le journal des tests réels dans n8n, avec les ID d'exécution, est dans [`docs/
 
 - [ ] Page projet en anglais : [`docs/devpost/PROJECT_PAGE.md`](docs/devpost/PROJECT_PAGE.md)
 - [ ] Vidéo de 3 min au plus, montrant le **refus du gérant** : [`docs/devpost/VIDEO_STORYBOARD.md`](docs/devpost/VIDEO_STORYBOARD.md)
-- [ ] Accès de test gratuit : ce README, le chat public et l'exemple reproductible
-- [ ] Dépôt public : code, exports n8n, `docker-compose`, script de données fictives
-- [ ] Schéma d'architecture : [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) (Mermaid ; exporter le PNG avec `npx -p @mermaid-js/mermaid-cli mmdc`)
+- [x] Accès de test gratuit : ce README, le chat public et l'exemple reproductible
+- [x] Dépôt public : code, exports n8n, `docker-compose`, script de données fictives
+- [x] Schéma d'architecture : [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) (Mermaid ; exporter le PNG avec `npx -p @mermaid-js/mermaid-cli mmdc`)
 - [ ] AI Disclosure Statement : [`docs/devpost/AI_DISCLOSURE.md`](docs/devpost/AI_DISCLOSURE.md)
 - [ ] Time-Saved Report : [`docs/devpost/TIME_SAVED_REPORT.md`](docs/devpost/TIME_SAVED_REPORT.md)
-- [ ] Human Judgment : [`docs/devpost/HUMAN_JUDGMENT.md`](docs/devpost/HUMAN_JUDGMENT.md)
-- [ ] Responsible AI : [`docs/devpost/RESPONSIBLE_AI.md`](docs/devpost/RESPONSIBLE_AI.md)
-- [ ] Exemple reproductible et journal de tests
+- [x] Human Judgment : [`docs/devpost/HUMAN_JUDGMENT.md`](docs/devpost/HUMAN_JUDGMENT.md)
+- [x] Responsible AI : [`docs/devpost/RESPONSIBLE_AI.md`](docs/devpost/RESPONSIBLE_AI.md)
+- [x] Exemple reproductible et journal de tests
 - [ ] `make scan` vert, `SECURITY_ALLOWLIST` vide, aucune clé dans la vidéo ni sur une capture
 
 ## Licences
