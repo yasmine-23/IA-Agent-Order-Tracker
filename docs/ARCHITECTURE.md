@@ -5,8 +5,9 @@
 ```mermaid
 flowchart TD
     subgraph IN["1 · Réception (R2)"]
-        WA[WhatsApp Cloud API<br/>numéro de test] -->|webhook signé HMAC| NG[ngrok<br/>domaine fixe]
-        NG --> NWA[Normaliser WhatsApp<br/>vérif. X-Hub-Signature-256]
+        WA[WhatsApp Cloud API Meta<br/>numéro de test] -->|webhook signé HMAC| NG[ngrok<br/>domaine fixe]
+        D360[WhatsApp Sandbox 360dialog<br/>sans compte Meta vérifié] -->|secret dans l'adresse du webhook| NG
+        NG --> NWA[Normaliser WhatsApp<br/>Meta : vérif. X-Hub-Signature-256<br/>360dialog : vérif. du secret]
         TGC[Telegram bot client] --> NTG[Normaliser Telegram]
         CH[Chat de test n8n<br/>jury] --> NCH[Normaliser chat]
     end
@@ -31,6 +32,19 @@ flowchart TD
     CASE[Cas E/H/V → Telegram gérant R5<br/>preuves + boutons]
     SEND & FIX1 & ASK & NF & BLK --> END[(DB — fin de tour<br/>journal SANS texte · mémoire 8 msgs)]
 ```
+
+### Deux fournisseurs WhatsApp
+
+Le fournisseur est choisi par `WHATSAPP_PROVIDER` dans `.env` :
+
+| | Meta (WhatsApp Cloud API) | Sandbox 360dialog |
+|---|---|---|
+| Quand | compte Meta Business vérifié | sans compte Meta vérifié (démo) |
+| Authenticité du webhook | signature `X-Hub-Signature-256` (HMAC avec l'App secret) | secret long et aléatoire dans l'adresse du webhook (`WHATSAPP_VERIFY_TOKEN`), comparé en temps constant |
+| Envoi | `graph.facebook.com`, boutons Oui / Non | `waba-sandbox.360dialog.io`, texte seul (« Répondez Oui ou Non ») |
+| Réponse attendue à l'envoi | 200 | 201 |
+
+Code : `verifyWebhookToken`, `verifyWhatsAppSignature` et `buildWhatsAppRequest` dans `n8n/code/lib/channels.js` ; tests : `tests/js/whatsapp_360dialog.test.js`.
 
 ## Boucle du gérant (workflow « 2. Décisions du gérant »)
 

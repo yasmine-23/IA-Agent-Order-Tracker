@@ -37,8 +37,10 @@ Propriétaires : R2 (WhatsApp, ngrok, Telegram client), R4 (Groq), R5 (Telegram 
 
 1. Créez un compte gratuit sur https://ngrok.com et récupérez le **Authtoken**.
 2. Dans **Domains**, notez votre domaine de développement fixe (`xxx.ngrok-free.dev`). Il ne change pas quand l'agent redémarre.
-3. Remplissez `NGROK_AUTHTOKEN` et `NGROK_DOMAIN` dans `.env`, puis lancez `make tunnel` et `docker compose up -d n8n`.
-4. Limites gratuites : 1 Go sortant par mois et un seul utilisateur. Odoo n'est **jamais** exposé ; seul n8n l'est.
+3. Remplissez `NGROK_AUTHTOKEN` et `NGROK_DOMAIN` dans `.env`.
+4. Dès qu'on utilise ngrok, renseignez aussi **`N8N_PUBLIC_URL=https://<domaine-ngrok>/`** dans `.env` (avec `https://` et la barre finale). n8n s'en sert comme `WEBHOOK_URL` : c'est l'adresse qu'il donne à Telegram, à WhatsApp et au chat de test. Si elle reste vide, n8n annonce `http://localhost:5678/`, qui n'est pas joignable depuis Internet.
+5. Lancez `make tunnel`, puis `docker compose up -d n8n` pour que n8n relise la variable.
+6. Limites gratuites : 1 Go sortant par mois et un seul utilisateur. Odoo n'est **jamais** exposé ; seul n8n l'est.
 
 ## WhatsApp Cloud API, numéro de test (R2)
 
