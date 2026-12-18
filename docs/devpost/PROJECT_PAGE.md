@@ -34,7 +34,7 @@ The CEO intervenes **before any external action that needs judgment**: every sen
 - Response time for verified order-status answers: **from hours to seconds**.
 - Estimated time saved: **1 to 4.5 hours per week** for the CEO. The method and measurements are in the [Time-Saved Report](TIME_SAVED_REPORT.md); we do not claim the full 20 h.
 - **0 invented facts sent** in our tests: the verifier blocks invented dates and tracking numbers, wrong statuses, past estimated dates, invented delay causes and refund promises.
-- 124 unit tests, SQL tests, 7 Odoo tests and 20 end-to-end scenarios replaying the exported workflows.
+- 185 unit tests, SQL tests, 7 Odoo tests and 20 end-to-end scenarios replaying the exported workflows.
 
 ## Challenges
 
