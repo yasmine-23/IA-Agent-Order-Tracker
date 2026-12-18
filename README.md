@@ -60,7 +60,7 @@ Le journal des tests réels dans n8n, avec les ID d'exécution, est dans [`docs/
 ## Checklist Devpost
 
 - [ ] Page projet en anglais : [`docs/devpost/PROJECT_PAGE.md`](docs/devpost/PROJECT_PAGE.md)
-- [ ] Vidéo de 3 min au plus, montrant le **refus du gérant** : [`docs/devpost/VIDEO_STORYBOARD.md`](docs/devpost/VIDEO_STORYBOARD.md)
+- [x] Vidéo de démo (2 min 38, en français) : [Bullman SAV.mp4 sur Google Drive](https://drive.google.com/file/d/1Hk2DPeEuvqLo6widzrNlKhMwkZ9Zu-di/view?usp=sharing), avec le contrôle humain visible (réponse écrite par la gérante). Déroulé : [`docs/devpost/VIDEO_STORYBOARD.md`](docs/devpost/VIDEO_STORYBOARD.md)
 - [x] Accès de test gratuit : ce README, le chat public et l'exemple reproductible
 - [x] Dépôt public : code, exports n8n, `docker-compose`, script de données fictives
 - [x] Schéma d'architecture : [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) (Mermaid ; exporter le PNG avec `npx -p @mermaid-js/mermaid-cli mmdc`)

@@ -1,5 +1,26 @@
 # Storyboard vidéo (3 min maximum)
 
+## Vidéo réalisée (18/12/2026)
+
+[Bullman SAV.mp4 sur Google Drive](https://drive.google.com/file/d/1Hk2DPeEuvqLo6widzrNlKhMwkZ9Zu-di/view?usp=sharing) : 2 min 38, 1080p, voix off en français avec sous-titres.
+
+| Temps | Séquence |
+|---|---|
+| 0:00–0:20 | Titre, puis le client : Bullman Équipement |
+| 0:20–0:51 | Le besoin (« Où est ma commande ? ») et le problème |
+| 0:51–1:13 | La solution : Odoo en lecture seule, IA, vérification par le code, gérante pour les cas sensibles |
+| 1:13–1:31 | Démo 1 : suivi de la commande S00001 dans le chat de test |
+| 1:31–1:46 | Démo 2 : remboursement demandé pour S00008, transfert à un humain |
+| 1:46–2:10 | Démo 3 : la gérante lit le cas sur Telegram et écrit sa propre réponse |
+| 2:10–2:18 | Démo 4 : le client reçoit la réponse de la gérante |
+| 2:18–2:26 | Le même agent sur WhatsApp (sandbox 360dialog) |
+| 2:26–2:38 | Résumé |
+
+Différences avec le plan ci-dessous : voix off en français (et non en anglais) ; le contrôle humain montré est une **correction** (réponse écrite par la gérante), le **refus** est prouvé par les tests (H1).
+Voix off de synthèse : Piper, voix française « siwis » (licence CC BY 4.0, jeu de données SIWIS de l'Université d'Édimbourg). Montage et voix off réalisés avec l'aide d'un assistant IA.
+
+## Plan initial
+
 À préparer avec l'équipe Marketing, sous la responsabilité de R5.
 
 **Obligatoire** : une exécution complète **avec le point de contrôle humain visible**, c'est-à-dire un **refus** ou une **correction** du gérant. Aucune clé, aucun jeton, aucun numéro de téléphone réel à l'écran.

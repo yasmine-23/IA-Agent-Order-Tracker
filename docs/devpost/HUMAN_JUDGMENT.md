@@ -33,4 +33,4 @@ The CEO's first priority is **accuracy, never an invented date**. Order status i
 
 - Automated: `tests/integration/scenarios.test.js`, test *T10 + H1 + H2* — after a **refusal, the customer receives no message**, the case status becomes `awaiting_manager_text`, and the manager's own text is sent afterwards.
 - In n8n: case E1 was created by execution 74 (unhappy customer in the test chat). The refusal (H1) and the manager's own text (H2) were checked on the manager's Telegram on 18/12/2026; the execution IDs of workflow « 2. Décisions du gérant » are reported in `docs/TEST_LOG.md`.
-- Video: 1:35–2:20 shows the refusal, then the manager's own reply (see `VIDEO_STORYBOARD.md`).
+- Video ([Google Drive](https://drive.google.com/file/d/1Hk2DPeEuvqLo6widzrNlKhMwkZ9Zu-di/view?usp=sharing)): 1:31–1:46 a refund request is handed over to a human, with no AI answer; 1:46–2:10 the manager reads the case on Telegram and writes her own reply; 2:10–2:18 the customer receives exactly that reply. The refusal button (H1) is proven by the tests above, not shown in the video.
