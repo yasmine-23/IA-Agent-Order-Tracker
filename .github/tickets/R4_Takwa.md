@@ -1,13 +1,13 @@
 ## [R4] Agent IA (Groq) et vérificateur par code (Takwa)
 
-**Branche** : `r4-ia` · **Relecture** : Sara · **Priorité** : 🟠 tests dès J0, vrais appels à partir du J2
+**Branche** : `feature/ai-agent` · **Relecture** : Sara · **Priorité** : 🟠 tests dès J0, vrais appels à partir du J2
 **Guides** : `equipe/DEMARRAGE_Takwa.md`, `equipe/MISSION_Takwa.md`
 
 ### Objectif
 Le modèle rédige à partir de la commande Odoo uniquement, et le vérificateur bloque tout fait non traçable.
 
 ### Tâches
-- [ ] Paquet `4_Takwa_R4_ia` poussé sur `r4-ia` (assemblage)
+- [ ] Paquet `4_Takwa_R4_ia` poussé sur `feature/ai-agent` (assemblage)
 - [ ] Clé Groq gratuite créée, **Zero Data Retention** activée, Credential `Groq API (bearer)` créé
 - [ ] `node --test tests/js/verifier.test.js tests/js/agent.test.js` verts
 - [ ] Premier vrai appel (`USE_MODEL=true`) réussi ; paramètres Groq validés (`json_object`, `reasoning_effort`, `include_reasoning`)

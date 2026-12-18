@@ -1,6 +1,6 @@
 # Mission de Takwa : R4, agent IA et vérificateur
 
-**Branche** : `r4-ia` · **Binôme de relecture** : Sara · **Ordre** : tests hors ligne dès J0 ; **vrais appels au modèle seulement quand T1 fonctionne dans n8n** (fin J1 ou J2).
+**Branche** : `feature/ai-agent` · **Binôme de relecture** : Sara · **Ordre** : tests hors ligne dès J0 ; **vrais appels au modèle seulement quand T1 fonctionne dans n8n** (fin J1 ou J2).
 
 ## Vos fichiers (paquet `4_Takwa_R4_ia.zip`)
 - `prompts/system_v1.md` (réponse client) et `prompts/draft_unhappy_v1.md` (brouillon pour le gérant)

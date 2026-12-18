@@ -1,6 +1,6 @@
 # Mission de Fatiha : R1, Odoo et infrastructure
 
-**Branche** : `r1-odoo` · **Binôme de relecture** : Sara · **Ordre** : vous commencez EN PREMIER (vous débloquez tout le monde).
+**Branche** : `feature/odoo-infra` · **Binôme de relecture** : Sara · **Ordre** : vous commencez EN PREMIER (vous débloquez tout le monde).
 
 ## Vos fichiers (paquet `1_Fatiha_R1_odoo.zip`)
 - `docker-compose.yml`, `odoo/odoo.conf`, `db/init/01-create-roles.sh`

@@ -1,6 +1,6 @@
 # Mission de Sara : R3, garde-fous amont et base « agent »
 
-**Branche** : `r3-garde-fous` · **Binôme** : vous relisez Fatiha et Takwa · **Ordre** : autonome dès J0 (ni Odoo ni n8n nécessaires au début).
+**Branche** : `feature/guardrails` · **Binôme** : vous relisez Fatiha et Takwa · **Ordre** : autonome dès J0 (ni Odoo ni n8n nécessaires au début).
 
 ## Vos fichiers (paquet `3_Sara_R3_garde-fous.zip`)
 - `db/agent_schema.sql` : tables et fonctions (limiteur 5, 30 puis 1440 min, verrou après 3 échecs, mémoire de 8 messages, cas, boîte d'envoi, purge) ; `tests/sql/test_agent_schema.sql`

@@ -1,6 +1,6 @@
 # Mission de Yasmine : R2, canaux, envoi et workflows n8n
 
-**Branche** : `r2-canaux` · **Binôme de relecture** : Firas · **Ordre** : en même temps que Fatiha (les comptes Meta prennent du temps).
+**Branche** : `feature/channels` · **Binôme de relecture** : Firas · **Ordre** : en même temps que Fatiha (les comptes Meta prennent du temps).
 
 ## Vos fichiers (paquet `2_Yasmine_R2_canaux.zip`)
 - `n8n/code/lib/hash.js` (SHA-256/HMAC en JS pur), `settings.js` (nœud « Réglages »), `channels.js` (normalisation, composition, envoi)
