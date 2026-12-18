@@ -27,7 +27,7 @@ Estimated from the real prompt sizes in this repo. The system prompt is about 2,
 | Not found / missing ID / sensitive / injection / voice | **0** | 0 | 0 | 0 |
 | No-model mode (`USE_MODEL=false`) | **0** | 0 | 0 | 0 |
 
-Measured on [date]: average [ ] input and [ ] output tokens per answered order-status message, over [N] executions.
+Measured on 18 Dec 2026: average 1,014 input and 267 output tokens per answered order-status message (1 LLM call each, 1,180 to 1,391 tokens in total), over 11 executions in n8n with the real Groq API. The unhappy-customer draft used 383 input and 87 output tokens. Method: the 20 simulated requests of the Time-Saved Report, then the query in `docs/TEST_LOG.md`.
 
 **Capacity on the free tier**: about 100 AI answers per day on the primary model, plus about 100 more on the fallback. The no-model mode keeps the agent working at zero cost when both quotas are exhausted.
 

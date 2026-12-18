@@ -16,14 +16,17 @@ Answering "Where is my order?" and similar order-information requests on WhatsAp
 2. **Logged**: `agent.exec_log` records the time from message to answer (`duration_ms`) and the outcome of every request (answered automatically or escalated), without any message text.
 3. **Extrapolated** to a week with explicit, conservative assumptions (below), never from the 20 h total.
 
-## Results (fill in)
+## Results
+
+**"After" measured on 18 Dec 2026** with the 20 simulated requests of the protocol (12 order-status requests, including 2 without e-mail and 2 with a wrong e-mail; 3 sensitive; 2 maintenance; 2 unhappy customers; 1 manipulation attempt), sent to the real workflow "1. Messages clients" (n8n 2.50.14, Odoo 20 test database, Groq `gpt-oss-120b` free tier), then read from `agent.exec_log` with the queries in `docs/TEST_LOG.md`. 22 executions in total, no error.
 
 | Indicator | Before (measured) | After (measured) |
 |---|---|---|
-| Human time per order-status request | [ ] min | [ ] min (0 when answered automatically) |
-| Share of order-status requests answered without a human | 0 % | [ ] % |
-| Response delay to the customer (median) | a few hours (CEO estimate) / [ ] min in the test | [ ] s |
-| Wrong facts sent to customers | [ ] | [ ] (target 0: blocked by the verifier) |
+| Human time per order-status request | [ ] min (timing with the Marketing team) | **0 min**: 12 of 12 handled without a human |
+| Share of order-status requests answered without a human | 0 % | **100 %** (12 of 12): 10 verified answers (including the 2 where the bot first asked for the missing e-mail) and 2 neutral "order not found" answers for a wrong e-mail |
+| Share of all requests handled without a human | 0 % | **65 %** (13 of 20). The other 7 go to the manager by design: refund, damaged item, return, 2 maintenance, 1 unhappy customer, 1 manipulation attempt |
+| Response delay to the customer (median) | a few hours (CEO estimate) / [ ] min in the test | **1.3 s** for verified answers (max 3.6 s); 0.9 s over all 22 executions |
+| Wrong facts sent to customers | [ ] | **0**: 144 facts checked against Odoo, all traced |
 
 ## Weekly estimate
 
