@@ -28,7 +28,7 @@ Le détail est dans [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), la répartit
 **Prérequis** : Docker et Docker Compose, Node 22, Python 3.11 ou plus, `make`. Comptes gratuits : [Groq](https://console.groq.com) (sans carte bancaire), Telegram, et [ngrok](https://ngrok.com) seulement pour WhatsApp.
 
 ```bash
-git clone <ce dépôt> && cd bullman-support-agent
+git clone https://github.com/yasmine-23/IA-Agent-Order-Tracker.git && cd IA-Agent-Order-Tracker
 cp .env.example .env              # remplir les mots de passe et USER_KEY_SALT (openssl rand -hex 16)
 make up                           # PostgreSQL + Odoo 20 + n8n 2.50
 make odoo-init                    # base Odoo « bullman » + module bullman_support
@@ -49,13 +49,13 @@ Les scénarios prêts à rejouer sont dans [`docs/devpost/REPRODUCIBLE_EXAMPLE.m
 
 | Commande | Contenu | Réseau ou quota |
 |---|---|---|
-| `make test-js` | 124 tests : garde-fous, vérificateur, agent (réponses enregistrées), canaux, gérant, contrats | aucun |
+| `make test-js` | 185 tests : garde-fous, vérificateur, agent (réponses enregistrées), canaux, gérant, contrats | aucun |
 | `make test-sql` | limiteur, verrou, mémoire, cas, boîte d'envoi, purge | aucun |
 | `make odoo-test` | 7 tests du module Odoo (double facteur, aucune lecture directe, date dépassée) | aucun |
 | `make test-sim` | **20 scénarios de bout en bout** sur les workflows exportés, avec le vrai Odoo et la vraie base (Groq, WhatsApp et Telegram simulés) | aucun quota |
 | `make scan` | secrets et données personnelles (+ gitleaks) | aucun |
 
-Le journal des tests réels dans n8n, avec les ID d'exécution, est dans [`docs/TEST_LOG.md`](docs/TEST_LOG.md). Ce qui a déjà été validé sur Odoo 20.0 et n8n 2.50.14 réels, et ce qui reste à tester avec les vrais comptes, est décrit dans [`docs/VALIDATION.md`](docs/VALIDATION.md).
+Le journal des tests réels dans n8n, avec les ID d'exécution, est dans [`docs/TEST_LOG.md`](docs/TEST_LOG.md). La correspondance entre les critères d'évaluation (DRY, KISS, idempotence, héritage, encapsulation…) et le code est dans [`docs/QUALITE_CODE.md`](docs/QUALITE_CODE.md). Ce qui a déjà été validé sur Odoo 20.0 et n8n 2.50.14 réels, et ce qui reste à tester avec les vrais comptes, est décrit dans [`docs/VALIDATION.md`](docs/VALIDATION.md).
 
 ## Checklist Devpost
 
