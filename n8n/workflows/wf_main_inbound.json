@@ -156,12 +156,13 @@
       "parameters": {
         "public": true,
         "mode": "hostedChat",
-        "initialMessages": "Bonjour ! Démo de l'assistant SAV de Bullman Equipment (données fictives).\nEssayez : « Où est ma commande S00001 ? camille.martin@example.com »",
+        "initialMessages": "Bonjour ! Je suis l'assistant service client Bullman.\nIndiquez votre numéro de commande et votre e-mail : je vous donne son suivi en quelques secondes.\nEssayez : « Où est ma commande S00001 ? camille.martin@example.com »",
         "options": {
-          "title": "Bullman Equipment — assistant SAV (démo)",
-          "subtitle": "Agent IA, chaque fait est vérifié par code avant envoi",
+          "title": "BULLMAN — Service client",
+          "subtitle": "Le suivi de votre commande, 24 h/24. Des réponses précises, issues directement de nos systèmes.",
           "inputPlaceholder": "Votre message…",
-          "responseMode": "lastNode"
+          "responseMode": "lastNode",
+          "customCss": ":root {\n  --chat--color-primary: #CDB574;\n  --chat--color-primary-shade-50: #B89F5E;\n  --chat--color-primary-shade-100: #A38A4B;\n  --chat--color-secondary: #CDB574;\n  --chat--color-secondary-shade-50: #B89F5E;\n  --chat--color-white: #FFFFFF;\n  --chat--color-light: #F5F3EE;\n  --chat--color-light-shade-50: #E9E5DC;\n  --chat--color-light-shade-100: #D9D3C6;\n  --chat--color-medium: #D2D4D9;\n  --chat--color-dark: #141517;\n  --chat--color-disabled: #8A8C92;\n  --chat--color-typing: #404040;\n  --chat--border-radius: 6px;\n  --chat--header--background: #141517;\n  --chat--header--color: #F5F3EE;\n  --chat--header--border-bottom: 3px solid #CDB574;\n  --chat--message--bot--background: #FFFFFF;\n  --chat--message--bot--color: #141517;\n  --chat--message--user--background: #141517;\n  --chat--message--user--color: #F5F3EE;\n  --chat--toggle--background: #141517;\n  --chat--toggle--hover--background: #282D30;\n  --chat--toggle--active--background: #282D30;\n  --chat--toggle--color: #CDB574;\n}\n.chat-heading h1 { text-transform: uppercase; letter-spacing: 0.04em; }\n.chat-layout { background: #F5F3EE; }\n"
         }
       },
       "webhookId": "05376c21-6368-5c8a-a306-3393d1a9dee9"
