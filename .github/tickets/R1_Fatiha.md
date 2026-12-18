@@ -1,6 +1,6 @@
 ## [R1] Odoo de test et lecture sécurisée des commandes (Fatiha)
 
-**Branche** : `r1-odoo` · **Relecture** : Sara · **Priorité** : 🔴 bloquante (tout le monde attend ce ticket)
+**Branche** : `feature/odoo-infra` · **Relecture** : Sara · **Priorité** : 🔴 bloquante (tout le monde attend ce ticket)
 **Guides** : `equipe/DEMARRAGE_Fatiha.md`, `equipe/MISSION_Fatiha.md`
 
 ### Objectif
@@ -8,7 +8,7 @@ Un Odoo 20 de test reproductible avec 10 commandes fictives, et une clé API **e
 
 ### Tâches
 - [ ] Outils installés (Docker, WSL, Node 22, Python, make, gitleaks)
-- [ ] Paquet `1_Fatiha_R1_odoo` poussé sur `r1-odoo` (assemblage)
+- [ ] Paquet `1_Fatiha_R1_odoo` poussé sur `feature/odoo-infra` (assemblage)
 - [ ] `.env` rempli (mots de passe, `USER_KEY_SALT`, `N8N_ENCRYPTION_KEY`)
 - [ ] `make up`, `make odoo-init`, `make seed` réussis avec les **images Docker officielles**
 - [ ] Mot de passe `admin` d'Odoo changé

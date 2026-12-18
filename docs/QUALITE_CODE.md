@@ -5,7 +5,7 @@ Cette page relie chaque critère d'évaluation au code du dépôt (fichier et li
 | Critère | Où le voir | Résumé |
 |---|---|---|
 | Branches | `feature/*`, `fix/*`, `docs/*` | 1 branche par rôle, 1 branche par correctif |
-| Commits et `main` | PR #6 à #16 | `main` reçoit le travail par Pull Request, avec CI |
+| Commits et `main` | PR #6 à #17 | `main` reçoit le travail par Pull Request, avec CI depuis la PR #10 |
 | DRY | `n8n/code/lib/`, `n8n/build_workflows.py`, `messages.js` | Une seule source pour le code, les messages et les réglages |
 | KISS | `guard.js`, `contracts/` | Mots-clés et regex plutôt qu'un modèle ; modules courts à rôle unique |
 | Idempotence | `db/agent_schema.sql`, `manager.js`, `seed_odoo.py` | Rejouer une opération ne change rien |
@@ -21,7 +21,7 @@ Cette page relie chaque critère d'évaluation au code du dépôt (fichier et li
 
 - **Une branche par rôle** : `feature/odoo-infra` (R1), `feature/channels` (R2), `feature/guardrails` (R3), `feature/ai-agent` (R4), `feature/manager-review` (R5).
 - **Une branche par correctif** : `fix/verifier-dates-fr`, `fix/test-sim-date-t2`, `fix/webhook-url-local`, `docs/mise-a-jour-readme`.
-- **`main` reçoit le travail par Pull Request** (PR #6 à #16). Chaque PR passe la CI : tests JS, workflows à jour, scan de secrets (`.github/workflows/ci.yml`).
+- **`main` reçoit le travail par Pull Request** (PR #6 à #17). Depuis la PR #10, qui a ajouté la CI, chaque PR la passe : tests JS, workflows à jour, scan de secrets (`.github/workflows/ci.yml`).
 - **Messages de commit préfixés par le rôle** (`R3: …`, `R4: …`) ou le domaine (`Docs : …`, `Vérificateur : …`), pour savoir qui a fait quoi.
 
 ## 2. DRY (Don't Repeat Yourself)
@@ -66,7 +66,7 @@ Tests : `tests/js/guard.test.js` (« doublon de webhook : ignoré »), `tests/js
 - **Méthodes internes Python** : préfixe `_` (`_bullman_contract`, `_local_dt`, `_iso` dans `sale_order.py`).
 - **Données protégées par la base** : n8n n'écrit jamais directement dans les tables. Il passe par des fonctions SQL (`agent.begin_turn`, `agent.record_lookup`…), qui reçoivent un argument encodé en base64 (`sqlArg` dans `settings.js`).
 - **Accès Odoo limité** : la clé API est en lecture seule et ne peut appeler que `bullman_order_lookup` (n° de commande + e-mail obligatoires).
-- **Classes JavaScript** : `Simulator` (`tests/integration/simulator.js`) garde l'état du workflow simulé dans ses attributs ; `Workflow` (`n8n/build_workflows.py`) garde ses nœuds et connexions.
+- **Classes** : en JavaScript, `Simulator` (`tests/integration/simulator.js`) garde l'état du workflow simulé dans ses attributs ; en Python, `Workflow` (`n8n/build_workflows.py`) garde ses nœuds et connexions.
 
 ## 7. Méthodes statiques et de classe
 

@@ -1,6 +1,6 @@
 # Démarrage de Firas (R5 : gérant, qualité, livrables + socle)
 
-**Branche** : `r5-gerant` · **Paquet** : `5_Firas_R5_gerant_et_socle.zip`
+**Branche** : `feature/manager-review` · **Paquet** : `5_Firas_R5_gerant_et_socle.zip`
 
 **Ordre de démarrage de l'équipe** :
 1. Firas crée le dépôt ;
@@ -30,17 +30,17 @@ Vous partez du zip : voir la section 2 ci-dessous.
 ## 2. Vous commencez AVANT tout le monde : créer le dépôt
 
 Suivez `GIT_GUIDE.md`, sections 2 et 2 bis (dans `00_socle/`) :
-1. sur GitHub, créez le dépôt `bullman-support-agent` (public, vide) ;
+1. sur GitHub, créez le dépôt `IA-Agent-Order-Tracker` (public, vide) ;
 2. poussez le **socle** sur `main`, créez les 5 branches et invitez l'équipe ;
-3. une fois que chacun a poussé son paquet, fusionnez **dans l'ordre** : r1-odoo, r3-garde-fous, r2-canaux, r4-ia, r5-gerant ;
+3. une fois que chacun a poussé son paquet, fusionnez **dans l'ordre** : feature/odoo-infra, feature/guardrails, feature/channels, feature/ai-agent, feature/manager-review ;
 4. activez la protection de `main` ;
 5. créez les 5 tickets : `bash scripts/create_tickets.sh` (voir le fichier `3_TICKET.md` de chaque paquet).
 
 ## 3. Lancer (après l'assemblage)
 
 ```bash
-git switch r5-gerant && git pull origin main
-node --test tests/js/*.test.js                  # 118 tests : l'assemblage est réussi
+git switch feature/manager-review && git pull origin main
+node --test tests/js/*.test.js                  # 185 tests : l'assemblage est réussi
 make up                                          # si ce n'est pas déjà fait
 ODOO_TEST_KEY=<clé ro_ de Fatiha> make test-sim  # 20 scénarios de bout en bout (taper la clé, ne pas l'enregistrer)
 make scan                                        # aucun secret

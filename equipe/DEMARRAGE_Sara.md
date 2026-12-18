@@ -1,6 +1,6 @@
 # Démarrage de Sara (R3 : garde-fous et base agent)
 
-**Branche** : `r3-garde-fous` · **Paquet** : `3_Sara_R3_garde-fous.zip`
+**Branche** : `feature/guardrails` · **Paquet** : `3_Sara_R3_garde-fous.zip`
 
 **Ordre de démarrage de l'équipe** :
 1. Firas crée le dépôt ;
@@ -29,9 +29,9 @@ Firas crée d'abord le dépôt avec le socle (environ 15 min, `GIT_GUIDE.md` sec
 
 ```bash
 cd ~
-git clone https://github.com/<compte>/bullman-support-agent.git
-cd bullman-support-agent
-git switch r3-garde-fous
+git clone https://github.com/yasmine-23/IA-Agent-Order-Tracker.git
+cd IA-Agent-Order-Tracker
+git switch feature/guardrails
 # copier VOTRE paquet sur votre branche (assemblage, GIT_GUIDE.md section 2 bis)
 unzip ~/Téléchargements/3_Sara_R3_garde-fous.zip -d /tmp/paquet
 cp -r /tmp/paquet/3_Sara_R3_garde-fous/bullman-support-agent/. .

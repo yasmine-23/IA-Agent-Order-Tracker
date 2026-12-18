@@ -1,6 +1,6 @@
 # Démarrage de Fatiha (R1 : Odoo et infra)
 
-**Branche** : `r1-odoo` · **Paquet** : `1_Fatiha_R1_odoo.zip`
+**Branche** : `feature/odoo-infra` · **Paquet** : `1_Fatiha_R1_odoo.zip`
 
 **Ordre de démarrage de l'équipe** :
 1. Firas crée le dépôt ;
@@ -29,9 +29,9 @@ Firas crée d'abord le dépôt avec le socle (environ 15 min, `GIT_GUIDE.md` sec
 
 ```bash
 cd ~
-git clone https://github.com/<compte>/bullman-support-agent.git
-cd bullman-support-agent
-git switch r1-odoo
+git clone https://github.com/yasmine-23/IA-Agent-Order-Tracker.git
+cd IA-Agent-Order-Tracker
+git switch feature/odoo-infra
 # copier VOTRE paquet sur votre branche (assemblage, GIT_GUIDE.md section 2 bis)
 unzip ~/Téléchargements/1_Fatiha_R1_odoo.zip -d /tmp/paquet
 cp -r /tmp/paquet/1_Fatiha_R1_odoo/bullman-support-agent/. .

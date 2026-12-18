@@ -1,6 +1,6 @@
 ## [R5] Boucle gérant, qualité, sécurité et livrables Devpost (Firas)
 
-**Branche** : `r5-gerant` · **Relecture** : Yasmine · **Priorité** : 🔴 crée le dépôt et fait l'assemblage
+**Branche** : `feature/manager-review` · **Relecture** : Yasmine · **Priorité** : 🔴 crée le dépôt et fait l'assemblage
 **Guides** : `equipe/DEMARRAGE_Firas.md`, `equipe/MISSION_Firas.md`, `GIT_GUIDE.md`
 
 ### Objectif

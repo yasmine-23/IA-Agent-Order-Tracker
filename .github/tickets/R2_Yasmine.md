@@ -1,13 +1,13 @@
 ## [R2] Canaux WhatsApp, Telegram et chat, et workflows n8n (Yasmine)
 
-**Branche** : `r2-canaux` · **Relecture** : Firas · **Priorité** : 🔴 bloquante pour les tests dans n8n
+**Branche** : `feature/channels` · **Relecture** : Firas · **Priorité** : 🔴 bloquante pour les tests dans n8n
 **Guides** : `equipe/DEMARRAGE_Yasmine.md`, `equipe/MISSION_Yasmine.md`, `docs/SETUP_CANAUX.md`
 
 ### Objectif
 Les 3 canaux reçoivent et envoient des messages, et les 3 workflows sont importés et actifs dans n8n.
 
 ### Tâches
-- [ ] Paquet `2_Yasmine_R2_canaux` poussé sur `r2-canaux` (assemblage)
+- [ ] Paquet `2_Yasmine_R2_canaux` poussé sur `feature/channels` (assemblage)
 - [ ] Compte ngrok avec domaine de dev fixe, et `make tunnel`
 - [ ] Bot Telegram **client** créé
 - [ ] Application Meta : numéro de test, **5 numéros de l'équipe** autorisés, Phone number ID

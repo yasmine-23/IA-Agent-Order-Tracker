@@ -1,6 +1,6 @@
 # Démarrage de Takwa (R4 : IA et vérificateur)
 
-**Branche** : `r4-ia` · **Paquet** : `4_Takwa_R4_ia.zip`
+**Branche** : `feature/ai-agent` · **Paquet** : `4_Takwa_R4_ia.zip`
 
 **Ordre de démarrage de l'équipe** :
 1. Firas crée le dépôt ;
@@ -29,9 +29,9 @@ Firas crée d'abord le dépôt avec le socle (environ 15 min, `GIT_GUIDE.md` sec
 
 ```bash
 cd ~
-git clone https://github.com/<compte>/bullman-support-agent.git
-cd bullman-support-agent
-git switch r4-ia
+git clone https://github.com/yasmine-23/IA-Agent-Order-Tracker.git
+cd IA-Agent-Order-Tracker
+git switch feature/ai-agent
 # copier VOTRE paquet sur votre branche (assemblage, GIT_GUIDE.md section 2 bis)
 unzip ~/Téléchargements/4_Takwa_R4_ia.zip -d /tmp/paquet
 cp -r /tmp/paquet/4_Takwa_R4_ia/bullman-support-agent/. .

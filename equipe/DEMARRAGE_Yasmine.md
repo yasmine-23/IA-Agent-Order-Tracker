@@ -1,6 +1,6 @@
 # Démarrage de Yasmine (R2 : canaux et workflows n8n)
 
-**Branche** : `r2-canaux` · **Paquet** : `2_Yasmine_R2_canaux.zip`
+**Branche** : `feature/channels` · **Paquet** : `2_Yasmine_R2_canaux.zip`
 
 **Ordre de démarrage de l'équipe** :
 1. Firas crée le dépôt ;
@@ -29,9 +29,9 @@ Firas crée d'abord le dépôt avec le socle (environ 15 min, `GIT_GUIDE.md` sec
 
 ```bash
 cd ~
-git clone https://github.com/<compte>/bullman-support-agent.git
-cd bullman-support-agent
-git switch r2-canaux
+git clone https://github.com/yasmine-23/IA-Agent-Order-Tracker.git
+cd IA-Agent-Order-Tracker
+git switch feature/channels
 # copier VOTRE paquet sur votre branche (assemblage, GIT_GUIDE.md section 2 bis)
 unzip ~/Téléchargements/2_Yasmine_R2_canaux.zip -d /tmp/paquet
 cp -r /tmp/paquet/2_Yasmine_R2_canaux/bullman-support-agent/. .

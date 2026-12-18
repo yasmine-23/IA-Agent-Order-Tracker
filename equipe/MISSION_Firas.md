@@ -1,10 +1,10 @@
 # Mission de Firas : R5, gérant, qualité, livrables + socle commun
 
-**Branche** : `r5-gerant` · **Binôme de relecture** : Yasmine · **Ordre** : vous créez le dépôt (J0) et faites l'assemblage ; chronométrage avec le Marketing dès J0.
+**Branche** : `feature/manager-review` · **Binôme de relecture** : Yasmine · **Ordre** : vous créez le dépôt (J0) et faites l'assemblage ; chronométrage avec le Marketing dès J0.
 
 ## Vos fichiers (paquet `5_Firas_R5_gerant_et_socle.zip`)
 - **`00_socle/`** (premier commit sur `main`) : `README.md`, `TEAM.md`, `GIT_GUIDE.md`, `Makefile`, `.env.example`, `.gitignore`, `LICENSE`, `contracts/`, `equipe/` (les 5 missions), les README de `n8n/code` et `tests`
-- **`R5_firas/`** (branche `r5-gerant`) :
+- **`R5_firas/`** (branche `feature/manager-review`) :
   - `n8n/code/lib/manager.js` et les nœuds `mgr_*`, `main_prepare_case`, `main_case_message`, `main_after_case`, `hk_reminders` ;
   - `tests/integration/` (simulateur et 20 scénarios), `tests/js/channels_manager.test.js`, `tests/TEST_LOG.simulateur.md` ;
   - `scripts/scan_secrets.sh`, `.gitleaks.toml`, `.github/workflows/ci.yml` ;

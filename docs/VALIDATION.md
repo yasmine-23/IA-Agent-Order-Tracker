@@ -8,7 +8,7 @@
 | Seed et clé API | `seed_odoo.py` puis `odoo_api_key.py` dans `odoo shell` | 10 commandes créées ; clé `ro_…` générée |
 | API JSON-2 | appels `curl` réels | contrat renvoyé ; mauvaise paire = `null` ; `search_read` direct = `[]` ; `write` = AccessError |
 | Base `agent` | script d'init sur un cluster PostgreSQL vierge + tests SQL | rôles, bases et schéma créés ; tous les tests SQL OK |
-| Code des nœuds | 124 tests Node (`node --test`) | OK |
+| Code des nœuds | 124 tests Node (`node --test`) | OK (185 tests au 18/12/2026, après l'ajout des 60 phrases clients et du correctif des dates) |
 | Workflows exportés | simulateur : vrais nœuds Code, vraies expressions, vraie base `agent`, vrai Odoo | **20 scénarios OK** |
 | **n8n 2.50.14 réel** | import des Credentials et des workflows en ligne de commande, publication, appels HTTP réels | voir ci-dessous |
 
