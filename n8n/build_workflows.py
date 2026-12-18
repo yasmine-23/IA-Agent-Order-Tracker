@@ -37,6 +37,39 @@ CRED = {
 }
 
 
+# Charte du chat de test, alignée sur bullmanequipment.com : noir, or sable, blanc cassé
+CHAT_CSS = """:root {
+  --chat--color-primary: #CDB574;
+  --chat--color-primary-shade-50: #B89F5E;
+  --chat--color-primary-shade-100: #A38A4B;
+  --chat--color-secondary: #CDB574;
+  --chat--color-secondary-shade-50: #B89F5E;
+  --chat--color-white: #FFFFFF;
+  --chat--color-light: #F5F3EE;
+  --chat--color-light-shade-50: #E9E5DC;
+  --chat--color-light-shade-100: #D9D3C6;
+  --chat--color-medium: #D2D4D9;
+  --chat--color-dark: #141517;
+  --chat--color-disabled: #8A8C92;
+  --chat--color-typing: #404040;
+  --chat--border-radius: 6px;
+  --chat--header--background: #141517;
+  --chat--header--color: #F5F3EE;
+  --chat--header--border-bottom: 3px solid #CDB574;
+  --chat--message--bot--background: #FFFFFF;
+  --chat--message--bot--color: #141517;
+  --chat--message--user--background: #141517;
+  --chat--message--user--color: #F5F3EE;
+  --chat--toggle--background: #141517;
+  --chat--toggle--hover--background: #282D30;
+  --chat--toggle--active--background: #282D30;
+  --chat--toggle--color: #CDB574;
+}
+.chat-heading h1 { text-transform: uppercase; letter-spacing: 0.04em; }
+.chat-layout { background: #F5F3EE; }
+"""
+
+
 def nid(*parts):
     return str(uuid.uuid5(NS, "/".join(parts)))
 
@@ -192,11 +225,13 @@ def build_main():
           webhookId=nid("webhook", "tg-client"), credentials=cred("tg_client"))
     w.add("Chat de test (jury)", "@n8n/n8n-nodes-langchain.chatTrigger", 1.1,
           {"public": True, "mode": "hostedChat",
-           "initialMessages": "Bonjour ! Démo de l'assistant SAV de Bullman Equipment (données fictives).\n"
+           "initialMessages": "Bonjour ! Je suis l'assistant service client Bullman.\n"
+                              "Indiquez votre numéro de commande et votre e-mail : je vous donne son suivi en quelques secondes.\n"
                               "Essayez : « Où est ma commande S00001 ? camille.martin@example.com »",
-           "options": {"title": "Bullman Equipment — assistant SAV (démo)",
-                       "subtitle": "Agent IA, chaque fait est vérifié par code avant envoi",
-                       "inputPlaceholder": "Votre message…", "responseMode": "lastNode"}},
+           "options": {"title": "BULLMAN — Service client",
+                       "subtitle": "Le suivi de votre commande, 24 h/24. Des réponses précises, issues directement de nos systèmes.",
+                       "inputPlaceholder": "Votre message…", "responseMode": "lastNode",
+                       "customCss": CHAT_CSS}},
           (0, 4), webhookId=nid("webhook", "chat"))
     w.code("Normaliser WhatsApp", "main_norm_whatsapp", (1, 2))
     w.code("Normaliser Telegram", "main_norm_telegram", (1, 3))
